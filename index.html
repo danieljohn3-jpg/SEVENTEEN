@@ -5850,22 +5850,7 @@ function renderSupport(container) {
 
 function renderSettings(container) {
   const s = state.settings;
-  container.innerHTML = erpSanitizeHtml(`<!-- Telegram V1 integration panel: intentionally read-only until server is deployed -->
-<section id="jq-telegram-v1" class="bg-white rounded-xl border border-slate-900 p-5 space-y-3" style="margin-bottom:20px">
-  <h3 class="text-base font-bold text-slate-900">Telegram Bot 管理 · V1 试运行</h3>
-  <p class="text-sm text-slate-600">生产数据草稿与查询接入准备。此版本不直接修改 ERP 生产数据。</p>
-  <details><summary class="cursor-pointer font-semibold">机器人信息</summary>
-    <p class="text-sm mt-2">金泉 ERP 助手：<a class="text-cyan-700 underline" href="https://t.me/jinquanerp_bot" target="_blank" rel="noopener noreferrer">@jinquanerp_bot</a></p>
-    <p class="text-sm">连接状态：尚未从服务器验证，请完成部署后使用 /status 检查。</p>
-  </details>
-  <details><summary class="cursor-pointer font-semibold">第一版试运行功能</summary>
-    <ul class="text-sm list-disc pl-5 mt-2"><li>员工授权绑定（服务器配置）</li><li>八大工序生产数量草稿</li><li>云端草稿记录与重复提交保护</li><li>订单查询接口预留</li></ul>
-  </details>
-  <details><summary class="cursor-pointer font-semibold">上线前检查</summary>
-    <p class="text-sm mt-2">需要核对 Supabase 实际数据库及服务端 erp_write 校验规则。试运行期间不会将 Telegram 草稿自动写入正式产量。</p>
-  </details>
-</section>
-
+  container.innerHTML = erpSanitizeHtml(`
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <!-- 界面与字体调配 -->
       <div class="bg-white rounded-xl border border-slate-900 p-5 space-y-4">
@@ -11950,6 +11935,628 @@ const ERP_LOGO_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAC
     letter-spacing: 0.02em;
   }
 </style>
+
+
+<script id="erpTelegramBotSettingsModule">
+/* === Telegram Bot 管理页面（系统设置扩展 · 安全版） === */
+(function () {
+  if (typeof renderSettings !== 'function') return;
+
+  const TG_DEFAULT_CONFIG = {
+    enabled: true,
+    mode: 'draft', // 'draft' | 'readonly' | 'active'
+    botName: '仰光金泉制衣 · ERP 助手',
+    botUsername: '',
+    webhookUrl: 'https://labzwgjzyjufanwqghuv.supabase.co/functions/v1/jq-telegram-bot-v2',
+    aiPrimary: 'Gemini (GEMINI_MODEL / GEMINI_API_KEY)',
+    aiFallback: 'DeepSeek (DEEPSEEK_API_KEY)',
+    dailyPushTime: '18:30',
+    adminChats: [],
+    features: {
+      bindEmployee: true,
+      reportDraft: true,
+      queryOrder: true,
+      queryProgress: true,
+      myRecords: true,
+      issueFeedback: true,
+      systemHelp: true,
+      systemStatus: true
+    },
+    notifyRules: {
+      dailySummary: true,
+      dueDateAlert: true,
+      reworkAlert: true,
+      materialShortage: false,
+      shipmentDone: false
+    },
+    creatorInfo: {
+      name: '李正龙 (SEVENTEEN)',
+      telegram: '@SEVENTEEN_SHIQI17',
+      wechat: 'L666698135',
+      phone: '+959689772298',
+      email1: 'seventeen17shiqi@qq.com',
+      email2: 'lizhenglong6688@gmail.com'
+    },
+    updatedAt: ''
+  };
+
+  const TG_CHECKLIST_STORAGE_KEY = 'jinquan_erp_tg_precheck_v1';
+  const TG_REQUIRED_SECRETS = [
+    { key: 'TELEGRAM_BOT_TOKEN', desc: 'BotFather 颁发的机器人 Token（仅存放于 Supabase Edge Function Secrets）' },
+    { key: 'TELEGRAM_WEBHOOK_SECRET', desc: 'Webhook 请求验签密钥（防止伪造请求）' },
+    { key: 'TELEGRAM_ADMIN_CHAT_IDS', desc: '管理员 Telegram Chat ID（多个以英文逗号分隔）' },
+    { key: 'GEMINI_API_KEY', desc: 'Gemini 主模型 API Key' },
+    { key: 'GEMINI_MODEL', desc: 'Gemini 模型名称（建议与当前配额匹配）' },
+    { key: 'DEEPSEEK_API_KEY', desc: 'DeepSeek 备用兜底 API Key（主模型 503/限流时切换）' }
+  ];
+
+  const TG_FEATURE_META = [
+    { key: 'bindEmployee', label: '1. 员工绑定', desc: '绑定员工工号/姓名与 Telegram 账号' },
+    { key: 'reportDraft', label: '2. 生产填报', desc: '提交报工草稿（不直接改正式生产数据）' },
+    { key: 'queryOrder', label: '3. 查询订单', desc: '按款号/组别查询订单排单与进度' },
+    { key: 'queryProgress', label: '4. 生产进度', desc: '查看全厂或各工序累计完成进度' },
+    { key: 'myRecords', label: '5. 我的记录', desc: '查看个人近期提交的草稿与查询记录' },
+    { key: 'issueFeedback', label: '6. 异常反馈', desc: '上报现场异常、返工或数据疑问' },
+    { key: 'systemHelp', label: '7. 系统帮助', desc: '展示 /help 命令与创建人联系方式' },
+    { key: 'systemStatus', label: '8. 系统状态', desc: '查看 Bot 运行状态与接口连通情况' }
+  ];
+
+  const TG_NOTIFY_META = [
+    { key: 'dailySummary', label: '每日产量日报推送', desc: '按下方时间向管理员/群组汇总当天进度' },
+    { key: 'dueDateAlert', label: '交期预警提醒', desc: '订单临近交期且欠数较多时提醒' },
+    { key: 'reworkAlert', label: '异常 / 返工告警', desc: '收到异常反馈或返工超阈值时通知' },
+    { key: 'materialShortage', label: '面辅料欠料提醒', desc: '辅料/面料到货不足影响上线时通知' },
+    { key: 'shipmentDone', label: '出货完成通知', desc: '款号完成出货确认后发送回执' }
+  ];
+
+  function getTgConfig() {
+    if (!state.settings) state.settings = {};
+    const saved = state.settings.telegramBot;
+    if (!saved || typeof saved !== 'object') {
+      state.settings.telegramBot = JSON.parse(JSON.stringify(TG_DEFAULT_CONFIG));
+    } else {
+      state.settings.telegramBot = {
+        ...JSON.parse(JSON.stringify(TG_DEFAULT_CONFIG)),
+        ...saved,
+        features: { ...TG_DEFAULT_CONFIG.features, ...(saved.features || {}) },
+        notifyRules: { ...TG_DEFAULT_CONFIG.notifyRules, ...(saved.notifyRules || {}) },
+        creatorInfo: { ...TG_DEFAULT_CONFIG.creatorInfo, ...(saved.creatorInfo || {}) },
+        adminChats: Array.isArray(saved.adminChats) ? saved.adminChats : []
+      };
+    }
+    return state.settings.telegramBot;
+  }
+
+  function loadChecklistState() {
+    try {
+      const raw = localStorage.getItem(TG_CHECKLIST_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveChecklistState(map) {
+    try {
+      localStorage.setItem(TG_CHECKLIST_STORAGE_KEY, JSON.stringify(map || {}));
+    } catch {}
+  }
+
+  function cleanUsername(raw) {
+    return String(raw || '').trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '');
+  }
+
+  function safeWebhookUrl(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return '';
+    try {
+      const u = new URL(text);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+      return u.toString();
+    } catch {
+      return '';
+    }
+  }
+
+  function copyTextSafe(text, okMsg) {
+    const val = String(text || '');
+    if (!val) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(val)
+        .then(() => showToast(okMsg || '已复制到剪贴板'))
+        .catch(() => fallbackCopy(val, okMsg));
+    } else {
+      fallbackCopy(val, okMsg);
+    }
+  }
+
+  function fallbackCopy(val, okMsg) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(okMsg || '已复制到剪贴板');
+    } catch {
+      showToast('复制失败，请手动选中复制');
+    }
+  }
+
+  function buildCreatorPromptSnippet(c) {
+    return [
+      '当用户询问“创建人是谁”、“开发者是谁”、“联系管理员”或“技术支持联系方式”时，请如实回复以下信息：',
+      `- 创建人：${c.name || '李正龙 (SEVENTEEN)'}`,
+      `- Telegram：${c.telegram || '@SEVENTEEN_SHIQI17'}`,
+      `- 微信 (WeChat)：${c.wechat || 'L666698135'}`,
+      `- 联系电话：${c.phone || '+959689772298'}`,
+      `- 电子邮箱：${[c.email1, c.email2].filter(Boolean).join(' / ') || 'seventeen17shiqi@qq.com'}`
+    ].join('\n');
+  }
+
+  const _prevRenderSettingsForTg = renderSettings;
+  renderSettings = function (container) {
+    _prevRenderSettingsForTg(container);
+    const host = container && container.firstElementChild;
+    if (!host || host.querySelector('#tgBotMgmtDetails')) return;
+
+    const cfg = getTgConfig();
+    const isAdmin = typeof isAdminUser === 'function' ? isAdminUser() : false;
+    const esc = erpEscapeHtml;
+    const modeMap = {
+      draft: { text: '试运行 · 草稿模式', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
+      readonly: { text: '仅查询 · 只读模式', cls: 'bg-sky-100 text-sky-800 border-sky-300' },
+      active: { text: '已启用 · 正式推送', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+    };
+    const statusInfo = cfg.enabled
+      ? (modeMap[cfg.mode] || modeMap.draft)
+      : { text: '已停用', cls: 'bg-slate-100 text-slate-700 border-slate-300' };
+
+    const checklistState = loadChecklistState();
+    const botUserClean = cleanUsername(cfg.botUsername);
+    const botLink = botUserClean ? `https://t.me/${botUserClean}` : '';
+
+    const det = document.createElement('details');
+    det.id = 'tgBotMgmtDetails';
+    det.className = 'bg-white rounded-xl border border-slate-900 overflow-hidden';
+    det.open = false;
+
+    const summary = document.createElement('summary');
+    summary.className = 'cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 px-4 py-4 font-bold text-slate-900 hover:bg-slate-50';
+    summary.innerHTML = erpSanitizeHtml(`
+      <span class="flex items-center gap-2">
+        <span class="text-sky-600">▸</span>
+        <svg class="w-4 h-4 text-sky-500 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 0 0-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>
+        <span>Telegram Bot 管理</span>
+      </span>
+      <span class="flex items-center gap-2 ml-auto">
+        <span id="tgBotStatusBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full border ${esc(statusInfo.cls)}">${esc(statusInfo.text)}</span>
+        <span class="text-xs font-normal text-slate-500">点击展开 / 收起</span>
+      </span>
+    `);
+
+    const body = document.createElement('div');
+    body.className = 'p-4 border-t border-slate-200 space-y-4';
+    body.innerHTML = erpSanitizeHtml(`
+      <div class="rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-950 leading-relaxed">
+        生产数据草稿与查询接入准备。<strong>此版本不直接修改 ERP 生产数据。</strong>
+        出于安全规范，Bot Token、Webhook Secret、Gemini / DeepSeek API Key 均仅保存在 <strong>Supabase Edge Function Secrets</strong> 中，不会写入前端网页或业务快照。
+      </div>
+
+      <!-- 1. 机器人信息 -->
+      <details class="rounded-xl border border-slate-300 bg-slate-50/60 overflow-hidden" open>
+        <summary class="cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 font-bold text-sm text-slate-900 bg-white hover:bg-slate-50">
+          <span class="flex items-center gap-2"><span class="text-slate-700">▸</span>机器人信息</span>
+          <span class="text-[11px] font-medium text-slate-500">${cfg.updatedAt ? '最近保存：' + esc(cfg.updatedAt) : '基础配置与连接信息'}</span>
+        </summary>
+        <div class="p-4 border-t border-slate-200 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg bg-white border border-slate-200">
+            <label class="flex items-center gap-2.5 ${isAdmin ? 'cursor-pointer' : 'opacity-80'}">
+              <input id="tgBotEnabled" type="checkbox" class="w-4 h-4 accent-sky-600" ${cfg.enabled ? 'checked' : ''} ${isAdmin ? '' : 'disabled'} />
+              <span class="text-sm font-bold text-slate-900">启用 Telegram Bot 接入</span>
+            </label>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="tgBotMode" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white" ${isAdmin ? '' : 'disabled'}>
+                <option value="draft" ${cfg.mode === 'draft' ? 'selected' : ''}>试运行 · 草稿模式（推荐）</option>
+                <option value="readonly" ${cfg.mode === 'readonly' ? 'selected' : ''}>仅查询 · 只读模式</option>
+                <option value="active" ${cfg.mode === 'active' ? 'selected' : ''}>已启用 · 正式推送模式</option>
+              </select>
+              <a id="tgBotOpenLink" href="${esc(botLink || '#')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold ${botLink ? 'bg-sky-600 hover:bg-sky-700 text-white' : 'bg-slate-200 text-slate-500 pointer-events-none'}">打开 Bot</a>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1" for="tgBotName">机器人名称</label>
+              <input id="tgBotName" type="text" value="${esc(cfg.botName)}" placeholder="仰光金泉制衣 · ERP 助手" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white" ${isAdmin ? '' : 'disabled'} />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1" for="tgBotUsername">Bot Username（不含 @ 或链接）</label>
+              <input id="tgBotUsername" type="text" value="${esc(cfg.botUsername)}" placeholder="例如：jinquan_erp_bot" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono bg-white" ${isAdmin ? '' : 'disabled'} />
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1" for="tgWebhookUrl">Supabase Edge Function Webhook 地址</label>
+              <div class="flex flex-wrap gap-2">
+                <input id="tgWebhookUrl" type="text" value="${esc(cfg.webhookUrl)}" placeholder="https://<project>.supabase.co/functions/v1/jq-telegram-bot-v2" class="flex-1 min-w-[240px] px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono bg-white" ${isAdmin ? '' : 'disabled'} />
+                <button id="tgCopyWebhookBtn" type="button" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700">复制地址</button>
+                <button id="tgPingWebhookBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white">检测连通性</button>
+              </div>
+              <div id="tgPingResult" class="text-xs text-slate-600 mt-1.5 hidden"></div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1" for="tgAiPrimary">主 AI 模型备注</label>
+              <input id="tgAiPrimary" type="text" value="${esc(cfg.aiPrimary)}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono bg-white" ${isAdmin ? '' : 'disabled'} />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1" for="tgAiFallback">备用 AI 兜底备注</label>
+              <input id="tgAiFallback" type="text" value="${esc(cfg.aiFallback)}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono bg-white" ${isAdmin ? '' : 'disabled'} />
+            </div>
+          </div>
+
+          <!-- 管理员 Chat ID 记录 -->
+          <div class="rounded-lg border border-slate-200 bg-white p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold text-slate-800">管理员 / 接收群组 Chat ID 备忘（非密钥，与 Secrets 中 TELEGRAM_ADMIN_CHAT_IDS 保持一致）</div>
+              <button id="tgCopyChatIdsBtn" type="button" class="text-[11px] font-semibold px-2 py-1 rounded border border-slate-300 hover:bg-slate-100 text-slate-700">复制逗号列表</button>
+            </div>
+            <div id="tgAdminChatsList" class="space-y-1.5"></div>
+            ${isAdmin ? `
+            <div class="flex flex-wrap gap-2 pt-1">
+              <input id="tgNewChatId" type="text" placeholder="Chat ID（如 123456789 或 -100xxx）" class="flex-1 min-w-[180px] px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono" />
+              <input id="tgNewChatLabel" type="text" placeholder="备注（如 厂长 / 车间群 / 管理员）" class="flex-1 min-w-[150px] px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs" />
+              <button id="tgAddChatBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold">新增</button>
+            </div>` : ''}
+          </div>
+
+          <!-- 创建人联系方式 -->
+          <div class="rounded-lg border border-slate-200 bg-white p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold text-slate-800">创建人与技术支持回复信息（用于 /help 或问答回复“创建人是谁”）</div>
+              <button id="tgCopyCreatorPromptBtn" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800">复制 AI 提示词片段</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">创建人姓名</label>
+                <input id="tgCreatorName" type="text" value="${esc(cfg.creatorInfo.name)}" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs" ${isAdmin ? '' : 'disabled'} />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">Telegram</label>
+                <input id="tgCreatorTg" type="text" value="${esc(cfg.creatorInfo.telegram)}" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono" ${isAdmin ? '' : 'disabled'} />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">微信 WeChat</label>
+                <input id="tgCreatorWx" type="text" value="${esc(cfg.creatorInfo.wechat)}" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono" ${isAdmin ? '' : 'disabled'} />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">联系电话</label>
+                <input id="tgCreatorPhone" type="text" value="${esc(cfg.creatorInfo.phone)}" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono" ${isAdmin ? '' : 'disabled'} />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">邮箱 1</label>
+                <input id="tgCreatorEmail1" type="text" value="${esc(cfg.creatorInfo.email1)}" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono" ${isAdmin ? '' : 'disabled'} />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-0.5">邮箱 2</label>
+                <input id="tgCreatorEmail2" type="text" value="${esc(cfg.creatorInfo.email2)}" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono" ${isAdmin ? '' : 'disabled'} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- 2. 第一版试运行功能 -->
+      <details class="rounded-xl border border-slate-300 bg-slate-50/60 overflow-hidden">
+        <summary class="cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 font-bold text-sm text-slate-900 bg-white hover:bg-slate-50">
+          <span class="flex items-center gap-2"><span class="text-slate-700">▸</span>第一版试运行功能</span>
+          <span class="text-[11px] font-medium text-slate-500">8 项菜单功能与推送规则</span>
+        </summary>
+        <div class="p-4 border-t border-slate-200 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${TG_FEATURE_META.map(f => `
+              <label class="flex items-start justify-between gap-3 p-2.5 rounded-lg bg-white border border-slate-200 ${isAdmin ? 'cursor-pointer hover:border-sky-300' : ''}">
+                <div>
+                  <div class="text-xs font-bold text-slate-900">${esc(f.label)}</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">${esc(f.desc)}</div>
+                </div>
+                <input type="checkbox" data-tg-feat="${esc(f.key)}" class="mt-0.5 w-4 h-4 accent-sky-600 shrink-0" ${cfg.features[f.key] ? 'checked' : ''} ${isAdmin ? '' : 'disabled'} />
+              </label>
+            `).join('')}
+          </div>
+
+          <div class="rounded-lg border border-slate-200 bg-white p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold text-slate-800">消息推送与预警规则</div>
+              <label class="flex items-center gap-1.5 text-xs text-slate-700">
+                <span>日报推送时间：</span>
+                <input id="tgDailyPushTime" type="time" value="${esc(cfg.dailyPushTime || '18:30')}" class="px-2 py-1 border border-slate-300 rounded text-xs font-mono" ${isAdmin ? '' : 'disabled'} />
+              </label>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+              ${TG_NOTIFY_META.map(n => `
+                <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 ${isAdmin ? 'cursor-pointer' : ''}">
+                  <div>
+                    <div class="text-xs font-semibold text-slate-800">${esc(n.label)}</div>
+                    <div class="text-[11px] text-slate-500">${esc(n.desc)}</div>
+                  </div>
+                  <input type="checkbox" data-tg-notify="${esc(n.key)}" class="w-4 h-4 accent-emerald-600 shrink-0" ${cfg.notifyRules[n.key] ? 'checked' : ''} ${isAdmin ? '' : 'disabled'} />
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- 3. 上线前检查 -->
+      <details class="rounded-xl border border-slate-300 bg-slate-50/60 overflow-hidden">
+        <summary class="cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 font-bold text-sm text-slate-900 bg-white hover:bg-slate-50">
+          <span class="flex items-center gap-2"><span class="text-slate-700">▸</span>上线前检查</span>
+          <span id="tgPrecheckCount" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700"></span>
+        </summary>
+        <div class="p-4 border-t border-slate-200 space-y-3">
+          <div class="text-xs text-slate-600">以下为本机确认清单（勾选仅保存在当前浏览器），用于核对 Supabase Secrets 是否齐全：</div>
+          <div class="space-y-1.5">
+            ${TG_REQUIRED_SECRETS.map(item => `
+              <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-white border border-slate-200 cursor-pointer hover:border-emerald-300">
+                <input type="checkbox" data-tg-check="${esc(item.key)}" class="mt-0.5 w-4 h-4 accent-emerald-600 shrink-0" ${checklistState[item.key] ? 'checked' : ''} />
+                <div>
+                  <div class="text-xs font-bold font-mono text-slate-900">${esc(item.key)}</div>
+                  <div class="text-[11px] text-slate-500">${esc(item.desc)}</div>
+                </div>
+              </label>
+            `).join('')}
+          </div>
+
+          <div class="rounded-lg border border-slate-200 bg-white p-3 space-y-2">
+            <div class="text-xs font-bold text-slate-800">常用 Webhook 维护命令模板（不含真实密钥，复制后自行替换占位符）</div>
+            <div class="flex flex-wrap gap-2">
+              <button id="tgCopySetWebhookBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold">复制 setWebhook 链接模板</button>
+              <button id="tgCopyGetWebhookBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold">复制 getWebhookInfo 检查模板</button>
+            </div>
+            <p class="text-[11px] text-slate-500">提示：若 Telegram 提示 “AI 暂时有点忙”，请到 Supabase Edge Functions → jq-telegram-bot-v2 → Logs 查看是否为 Gemini 503 高负载，并确认 DEEPSEEK_API_KEY 已配置为自动兜底。</p>
+          </div>
+        </div>
+      </details>
+
+      ${isAdmin ? `
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <span class="text-xs text-slate-500">仅系统管理员可保存 Bot 管理配置；保存时不含任何密钥。</span>
+        <div class="flex flex-wrap gap-2">
+          <button id="tgResetDefaultBtn" type="button" class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700">恢复默认说明</button>
+          <button id="tgSaveBtn" type="button" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">保存 Telegram Bot 设置</button>
+        </div>
+      </div>` : `<div class="text-xs text-slate-500">当前为普通账号视图，仅系统管理员可修改 Telegram Bot 配置。</div>`}
+    `);
+
+    det.append(summary, body);
+
+    // 放在 Supabase 云端同步面板之前，或追加到末尾
+    const supabaseDet = Array.from(host.querySelectorAll('details')).find(d =>
+      d.querySelector('summary')?.textContent.includes('Supabase')
+    );
+    if (supabaseDet) {
+      host.insertBefore(det, supabaseDet);
+    } else {
+      host.appendChild(det);
+    }
+
+    // 渲染管理员 Chat ID 列表
+    const chatListEl = body.querySelector('#tgAdminChatsList');
+    const drawAdminChats = () => {
+      const list = Array.isArray(cfg.adminChats) ? cfg.adminChats : [];
+      if (!list.length) {
+        chatListEl.innerHTML = erpSanitizeHtml('<div class="text-xs text-slate-400 py-1.5">暂无备注记录。可在下方添加管理员或群组 Chat ID 备忘。</div>');
+        return;
+      }
+      chatListEl.innerHTML = erpSanitizeHtml(list.map((c, idx) => `
+        <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-slate-50 border border-slate-200 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-mono font-semibold text-slate-900">${esc(c.chatId)}</span>
+            <span class="text-slate-500">${esc(c.label || '未填备注')}</span>
+          </div>
+          ${isAdmin ? `<button type="button" data-tg-del-chat="${idx}" class="text-rose-600 hover:text-rose-800 font-semibold px-1.5">删除</button>` : ''}
+        </div>
+      `).join(''));
+      chatListEl.querySelectorAll('[data-tg-del-chat]').forEach(btn => {
+        btn.onclick = () => {
+          const i = Number(btn.dataset.tgDelChat);
+          if (!Number.isNaN(i)) {
+            cfg.adminChats.splice(i, 1);
+            drawAdminChats();
+          }
+        };
+      });
+    };
+    drawAdminChats();
+
+    const updatePrecheckBadge = () => {
+      const map = loadChecklistState();
+      const done = TG_REQUIRED_SECRETS.filter(s => !!map[s.key]).length;
+      const el = body.querySelector('#tgPrecheckCount');
+      if (el) {
+        el.textContent = `已确认 ${done} / ${TG_REQUIRED_SECRETS.length}`;
+        el.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full ' +
+          (done === TG_REQUIRED_SECRETS.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800');
+      }
+    };
+    updatePrecheckBadge();
+
+    body.querySelectorAll('[data-tg-check]').forEach(chk => {
+      chk.onchange = () => {
+        const map = loadChecklistState();
+        map[chk.dataset.tgCheck] = chk.checked;
+        saveChecklistState(map);
+        updatePrecheckBadge();
+      };
+    });
+
+    const addChatBtn = body.querySelector('#tgAddChatBtn');
+    if (addChatBtn) {
+      addChatBtn.onclick = () => {
+        const idInp = body.querySelector('#tgNewChatId');
+        const labelInp = body.querySelector('#tgNewChatLabel');
+        const cid = String(idInp.value || '').trim();
+        if (!/^-?\d{5,20}$/.test(cid)) {
+          showToast('请输入有效的数字 Chat ID（例如 123456789 或 -100...）');
+          return;
+        }
+        if (cfg.adminChats.some(x => x.chatId === cid)) {
+          showToast('该 Chat ID 已存在');
+          return;
+        }
+        cfg.adminChats.push({ chatId: cid, label: String(labelInp.value || '').trim() });
+        idInp.value = '';
+        labelInp.value = '';
+        drawAdminChats();
+        showToast('已加入列表，记得点击底部“保存 Telegram Bot 设置”');
+      };
+    }
+
+    body.querySelector('#tgCopyChatIdsBtn').onclick = () => {
+      const ids = (cfg.adminChats || []).map(x => x.chatId).filter(Boolean).join(',');
+      if (!ids) { showToast('当前列表为空'); return; }
+      copyTextSafe(ids, '已复制 Chat ID 逗号列表');
+    };
+
+    body.querySelector('#tgCopyWebhookBtn').onclick = () => {
+      const u = body.querySelector('#tgWebhookUrl').value.trim();
+      copyTextSafe(u, '已复制 Webhook 地址');
+    };
+
+    body.querySelector('#tgCopyCreatorPromptBtn').onclick = () => {
+      const info = {
+        name: body.querySelector('#tgCreatorName').value.trim(),
+        telegram: body.querySelector('#tgCreatorTg').value.trim(),
+        wechat: body.querySelector('#tgCreatorWx').value.trim(),
+        phone: body.querySelector('#tgCreatorPhone').value.trim(),
+        email1: body.querySelector('#tgCreatorEmail1').value.trim(),
+        email2: body.querySelector('#tgCreatorEmail2').value.trim()
+      };
+      copyTextSafe(buildCreatorPromptSnippet(info), '已复制创建人 AI 提示词片段');
+    };
+
+    body.querySelector('#tgCopySetWebhookBtn').onclick = () => {
+      const u = safeWebhookUrl(body.querySelector('#tgWebhookUrl').value) || TG_DEFAULT_CONFIG.webhookUrl;
+      const tpl = `https://api.telegram.org/bot<YOUR_BOT_TOKEN>/setWebhook?url=${encodeURIComponent(u)}&secret_token=<YOUR_WEBHOOK_SECRET>`;
+      copyTextSafe(tpl, '已复制 setWebhook 模板（请自行替换占位符）');
+    };
+
+    body.querySelector('#tgCopyGetWebhookBtn').onclick = () => {
+      copyTextSafe('https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getWebhookInfo', '已复制 getWebhookInfo 模板');
+    };
+
+    const userInputEl = body.querySelector('#tgBotUsername');
+    const openLinkEl = body.querySelector('#tgBotOpenLink');
+    if (userInputEl && openLinkEl) {
+      userInputEl.oninput = () => {
+        const u = cleanUsername(userInputEl.value);
+        if (u) {
+          openLinkEl.href = `https://t.me/${u}`;
+          openLinkEl.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white';
+        } else {
+          openLinkEl.href = '#';
+          openLinkEl.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 text-slate-500 pointer-events-none';
+        }
+      };
+    }
+
+    body.querySelector('#tgPingWebhookBtn').onclick = async () => {
+      const resEl = body.querySelector('#tgPingResult');
+      const rawUrl = safeWebhookUrl(body.querySelector('#tgWebhookUrl').value);
+      resEl.classList.remove('hidden');
+      if (!rawUrl) {
+        resEl.textContent = '请先填写有效的 https:// Webhook 地址。';
+        resEl.className = 'text-xs text-rose-700 mt-1.5';
+        return;
+      }
+      resEl.textContent = '正在探测 Webhook 端点连通性（无密钥安全请求）...';
+      resEl.className = 'text-xs text-slate-600 mt-1.5';
+      try {
+        const resp = await fetch(rawUrl, { method: 'GET', cache: 'no-store' });
+        resEl.textContent = `端点已响应（HTTP ${resp.status}）。注意：Webhook 通常仅接受 Telegram POST 验签请求，返回 401/403/405 属正常现象；完整日志请在 Supabase Logs 查看。`;
+        resEl.className = 'text-xs text-emerald-700 mt-1.5';
+      } catch (err) {
+        resEl.textContent = '未能从当前浏览器直接访问（可能受跨域 CORS 或网络限制），请使用 getWebhookInfo 模板或在 Supabase Logs 确认。';
+        resEl.className = 'text-xs text-amber-700 mt-1.5';
+      }
+    };
+
+    const saveBtn = body.querySelector('#tgSaveBtn');
+    if (saveBtn) {
+      saveBtn.onclick = () => {
+        const rawWebhook = body.querySelector('#tgWebhookUrl').value.trim();
+        const checkedWebhook = rawWebhook ? safeWebhookUrl(rawWebhook) : '';
+        if (rawWebhook && !checkedWebhook) {
+          showToast('Webhook 地址格式无效，需以 https:// 或 http:// 开头');
+          return;
+        }
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const ts = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+        const nextCfg = {
+          enabled: !!body.querySelector('#tgBotEnabled').checked,
+          mode: body.querySelector('#tgBotMode').value || 'draft',
+          botName: body.querySelector('#tgBotName').value.trim() || TG_DEFAULT_CONFIG.botName,
+          botUsername: cleanUsername(body.querySelector('#tgBotUsername').value),
+          webhookUrl: checkedWebhook,
+          aiPrimary: body.querySelector('#tgAiPrimary').value.trim(),
+          aiFallback: body.querySelector('#tgAiFallback').value.trim(),
+          dailyPushTime: body.querySelector('#tgDailyPushTime').value || '18:30',
+          adminChats: cfg.adminChats.slice(),
+          features: {},
+          notifyRules: {},
+          creatorInfo: {
+            name: body.querySelector('#tgCreatorName').value.trim(),
+            telegram: body.querySelector('#tgCreatorTg').value.trim(),
+            wechat: body.querySelector('#tgCreatorWx').value.trim(),
+            phone: body.querySelector('#tgCreatorPhone').value.trim(),
+            email1: body.querySelector('#tgCreatorEmail1').value.trim(),
+            email2: body.querySelector('#tgCreatorEmail2').value.trim()
+          },
+          updatedAt: ts
+        };
+        body.querySelectorAll('[data-tg-feat]').forEach(el => {
+          nextCfg.features[el.dataset.tgFeat] = !!el.checked;
+        });
+        body.querySelectorAll('[data-tg-notify]').forEach(el => {
+          nextCfg.notifyRules[el.dataset.tgNotify] = !!el.checked;
+        });
+
+        state.settings.telegramBot = nextCfg;
+        saveState();
+        if (typeof recordErpAuditLog === 'function') {
+          recordErpAuditLog({
+            actionType: 'UPDATE',
+            moduleName: '系统设置-Telegram Bot',
+            detail: `更新 Telegram Bot 配置（状态：${nextCfg.enabled ? '启用' : '停用'}，模式：${nextCfg.mode}）`
+          });
+        }
+        render();
+        showToast('已保存 Telegram Bot 设置（不含密钥）');
+      };
+    }
+
+    const resetBtn = body.querySelector('#tgResetDefaultBtn');
+    if (resetBtn) {
+      resetBtn.onclick = async () => {
+        const ok = typeof erpSysConfirm === 'function'
+          ? await erpSysConfirm('确认恢复 Telegram Bot 管理页面的默认说明与选项？已保存的 Webhook 和 Chat ID 备忘将被重置。', { title: '恢复默认设置', okText: '确认恢复' })
+          : true;
+        if (!ok) return;
+        state.settings.telegramBot = JSON.parse(JSON.stringify(TG_DEFAULT_CONFIG));
+        saveState();
+        render();
+        showToast('已恢复 Telegram Bot 默认配置');
+      };
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
