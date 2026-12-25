@@ -760,6 +760,15 @@ function erpHtmlToText(value) {
       <div id="adminMenuSection">
         <div class="px-2.5 mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">管理决策中心</div>
         <nav class="space-y-1">
+          <button data-tab="ai_assistant" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <img src="data:image/png;base64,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" alt="AI" class="w-5 h-5 rounded-md object-cover shrink-0 bg-white ring-1 ring-cyan-400/40" />
+              <span class="nav-label truncate">AI智能</span>
+            </span>
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>值班
+            </span>
+          </button>
           <button data-tab="dashboard" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors bg-cyan-600 text-white">
             <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
             <span>全年生产总汇总</span>
@@ -1229,7 +1238,7 @@ const I18N = {
     brandTitle: '仰光金泉制衣', brandSub: '流水线协同 ERP',
     mgmtSection: '管理决策中心', deptSection: '工序 WPS 填报表',
     navDashboard: '全年生产总汇总', navDaily: '当天报表', navStyleQuery: '单款全流程查询',
-    navBase: '基础排单表（主数据）', navAccounts: '账号与权限管理', navSettings: '系统设置', navAbout: '关于系统', navSupport: '技术支持与联系我们',
+    navBase: '基础排单表（主数据）', navAccounts: '账号与权限管理', navAiAssistant: 'AI智能', navSettings: '系统设置', navAbout: '关于系统', navSupport: '技术支持与联系我们',
     switchUser: '切换账号', addGroup: '新增组别', addOrder: '新增订单行', exportCsv: '导出当前表(CSV)',
     colHide: '藏', colNo: '序号', colGroup: '组别', colCust: '客户', colStyle: '款号',
     colQty: '排单数', colOpen: '上月完成', colCum: '本工序累计', colOwe: '本工序欠数', colPct: '完成率', colAvg: '平均产量',
@@ -1239,7 +1248,7 @@ const I18N = {
     brandTitle: 'Yangon JinQuan', brandSub: 'Production Line ERP',
     mgmtSection: 'Management Center', deptSection: 'Department Sheets',
     navDashboard: 'Annual Summary', navDaily: 'Daily Report', navStyleQuery: 'Style Tracker',
-    navBase: 'Master Schedule', navAccounts: 'Accounts & Roles', navSettings: 'System Settings', navAbout: 'About System', navSupport: 'Support & Contact',
+    navBase: 'Master Schedule', navAccounts: 'Accounts & Roles', navAiAssistant: 'AI Assistant', navSettings: 'System Settings', navAbout: 'About System', navSupport: 'Support & Contact',
     switchUser: 'Switch User', addGroup: 'Add Group', addOrder: 'Add Order', exportCsv: 'Export CSV',
     colHide: 'Hide', colNo: 'No.', colGroup: 'Group', colCust: 'Customer', colStyle: 'Style',
     colQty: 'Order Qty', colOpen: 'Prev Month', colCum: 'Dept Total', colOwe: 'Balance', colPct: 'Rate', colAvg: 'Avg/Day',
@@ -1249,7 +1258,7 @@ const I18N = {
     brandTitle: 'ရန်ကုန်ကျင်းချွမ်', brandSub: 'ထုတ်လုပ်မှု ERP စနစ်',
     mgmtSection: 'စီမံခန့်ခွဲမှုဗဟို', deptSection: 'ဌာနစာရင်းများ',
     navDashboard: 'နှစ်ချုပ်အစီရင်ခံစာ', navDaily: 'နေ့စဉ်အစီရင်ခံစာ', navStyleQuery: 'ဒီဇိုင်းလိုက်ရှာရန်',
-    navBase: 'အမှာစာစာရင်း (မူလ)', navAccounts: 'အကောင့်နှင့်ခွင့်ပြုချက်', navSettings: 'ဆက်တင်များ', navAbout: 'စနစ်အကြောင်း', navSupport: 'နည်းပညာအကူအညီ',
+    navBase: 'အမှာစာစာရင်း (မူလ)', navAccounts: 'အကောင့်နှင့်ခွင့်ပြုချက်', navAiAssistant: 'AI အကူ', navSettings: 'ဆက်တင်များ', navAbout: 'စနစ်အကြောင်း', navSupport: 'နည်းပညာအကူအညီ',
     switchUser: 'အကောင့်ပြောင်းရန်', addGroup: 'အဖွဲ့ထည့်ရန်', addOrder: 'အမှာစာထည့်ရန်', exportCsv: 'CSV ထုတ်ရန်',
     colHide: 'ဖွက်', colNo: 'စဉ်', colGroup: 'အဖွဲ့', colCust: 'ဖောက်သည်', colStyle: 'ဒီဇိုင်းနံပါတ်',
     colQty: 'အမှာစာဦးရေ', colOpen: 'ပြီးခဲ့သည့်လ', colCum: 'စုစုပေါင်း', colOwe: 'ကျန်ရှိ', colPct: 'ပြီးစီးနှုန်း', colAvg: 'ပျမ်းမျှ/ရက်',
@@ -2282,7 +2291,7 @@ function applyPermissionsUI() {
   const auditNavBtn = document.querySelector('.nav-btn[data-tab="audit_logs"]');
   if (auditNavBtn) auditNavBtn.classList.toggle('hidden', !canViewLogs(user));
   // 所有用户均可见“系统设置”“关于系统”“技术支持与联系我们”
-  ['settings', 'system_users', 'about', 'support'].forEach(tabId => {
+  ['ai_assistant', 'settings', 'system_users', 'about', 'support'].forEach(tabId => {
     const el = document.querySelector(`.nav-btn[data-tab="${erpCssEscape(tabId)}"]`);
     if (el) el.classList.remove('hidden');
   });
@@ -2304,7 +2313,7 @@ function applyPermissionsUI() {
   const isExtTab = ['qc_rework', 'qc_defects', 'materials', 'size_color', 'packing_list'].includes(activeTab);
   const pbBtn = document.querySelector('.nav-btn[data-tab="piece_bonus"]');
   if (pbBtn) pbBtn.classList.toggle('hidden', !(isAdmin || isManager));
-  const isPublicTab = activeTab === 'settings' || activeTab === 'system_users' || activeTab === 'about' || activeTab === 'support' || isExtTab;
+  const isPublicTab = activeTab === 'ai_assistant' || activeTab === 'settings' || activeTab === 'system_users' || activeTab === 'about' || activeTab === 'support' || isExtTab;
   const isAllowedAccounts = activeTab === 'accounts' && allowUserMgmt;
   const isAllowedBase = activeTab === 'base_orders' && allowOrderMgmt;
   if (!(isAdmin || isManager) && !isPublicTab && !isAllowedAccounts && !isAllowedBase && !DEPTS.some(d => d.id === activeTab) && activeTab !== ATTENDANCE_TAB_ID) {
@@ -3147,6 +3156,11 @@ function render() {
     titleEl.textContent = '操作日志（全厂操作记录 · 防篡改与云端同步）';
     subEl.textContent = '管理决策中心 · 操作人由登录身份自动锁定，仅授权账号可查看';
     renderAuditLogs(content);
+  } else if (activeTab === 'ai_assistant') {
+    titleEl.textContent = 'AI 智能值班中心';
+    subEl.textContent = '实时连接 Telegram Bot AI API';
+    if (typeof window._renderAiAssistant === 'function') window._renderAiAssistant(content);
+    else content.innerHTML = erpSanitizeHtml('<div class="p-6 bg-amber-50 border border-amber-400 rounded-xl text-sm">正在加载 AI 智能模块，请刷新页面重试。</div>');
   } else if (activeTab === 'system_users') {
     titleEl.textContent = '系统用户';
     subEl.textContent = '仅展示姓名、部门、职位与可操作功能（所有人可见，不含账号密码）';
@@ -7868,7 +7882,7 @@ window.addEventListener('focus', () => { if (!cloudSyncTimer && !_erpPushInFligh
   window._mountWpsRibbon = function(container) {
     if (!container || container.querySelector('#wpsRibbonBar')) return;
     // 只读看板/图表页不挂载编辑工具栏，避免挤压网格与图表布局
-    if (['dashboard', 'daily_report', 'pnl_report', 'style_query', 'audit_logs', 'settings', 'accounts', 'system_users', 'about', 'support'].includes(activeTab)) return;
+    if (['ai_assistant', 'dashboard', 'daily_report', 'pnl_report', 'style_query', 'audit_logs', 'settings', 'accounts', 'system_users', 'about', 'support'].includes(activeTab)) return;
     const tbl = container.querySelector('.wps-table, #matInboundTable, #scMatrixTable, .erp-black-table');
     if (!tbl) return;
     const wrap = tbl.closest('.wps-table-wrap, .overflow-x-auto') || tbl.parentNode;
@@ -12588,6 +12602,1011 @@ const ERP_LOGO_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAC
       };
     }
   };
+})();
+</script>
+
+
+<style id="erpAiAssistantStyles">
+  .erp-ai-pure-wrap {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 150px);
+    min-height: 460px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+  }
+  @media (max-width: 768px) {
+    .erp-ai-pure-wrap {
+      height: calc(100vh - 165px);
+      min-height: 420px;
+      border-radius: 12px;
+    }
+  }
+  .erp-ai-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #ffffff;
+    flex-shrink: 0;
+  }
+  .erp-ai-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 10px;
+    background: #e9eff5;
+    background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+    background-size: 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .erp-ai-msg-row {
+    display: flex;
+    gap: 6px;
+    align-items: flex-end;
+    max-width: 100%;
+  }
+  .erp-ai-msg-row.user {
+    flex-direction: row-reverse;
+  }
+  .erp-ai-avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  }
+  .erp-ai-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .erp-ai-bubble {
+    max-width: 82%;
+    border-radius: 14px;
+    padding: 6px 10px 5px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    word-break: break-word;
+    white-space: normal;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    display: inline-block;
+  }
+  .erp-ai-bubble.ai {
+    background: #ffffff;
+    color: #0f172a;
+    border-bottom-left-radius: 4px;
+  }
+  .erp-ai-bubble.user {
+    background: #d8f1ff;
+    color: #0f172a;
+    border-bottom-right-radius: 4px;
+  }
+  .erp-ai-bubble.err {
+    background: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
+  }
+  .erp-ai-msg-text {
+    white-space: pre-wrap;
+    margin: 0;
+  }
+  .erp-ai-bubble-meta {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    margin-top: 2px;
+    font-size: 10.5px;
+    line-height: 1;
+    color: #64748b;
+    white-space: nowrap;
+  }
+  .erp-ai-bubble.user .erp-ai-bubble-meta {
+    color: #3b82f6;
+  }
+  .erp-ai-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    opacity: 0.65;
+    cursor: pointer;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+  .erp-ai-copy-btn:hover { opacity: 1; }
+  .erp-ai-copy-btn svg { width: 11px; height: 11px; }
+  .erp-ai-action-card {
+    margin-top: 6px;
+    border: 1px solid #7dd3fc;
+    background: #f0f9ff;
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: #0c4a6e;
+    white-space: normal;
+  }
+  .erp-ai-action-card.done {
+    border-color: #6ee7b7;
+    background: #ecfdf5;
+    color: #065f46;
+  }
+  .erp-ai-action-card.cancelled {
+    border-color: #cbd5e1;
+    background: #f8fafc;
+    color: #64748b;
+  }
+  .erp-ai-inputbar {
+    padding: 8px 10px;
+    border-top: 1px solid #e2e8f0;
+    background: #ffffff;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .erp-ai-ico {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+  html.dark .erp-ai-pure-wrap,
+  body.dark-mode .erp-ai-pure-wrap,
+  [data-theme="dark"] .erp-ai-pure-wrap,
+  html.dark .erp-ai-topbar,
+  body.dark-mode .erp-ai-topbar,
+  [data-theme="dark"] .erp-ai-topbar,
+  html.dark .erp-ai-inputbar,
+  body.dark-mode .erp-ai-inputbar,
+  [data-theme="dark"] .erp-ai-inputbar {
+    background: #17212b;
+    border-color: #242f3d;
+    color: #f1f5f9;
+  }
+  html.dark .erp-ai-messages,
+  body.dark-mode .erp-ai-messages,
+  [data-theme="dark"] .erp-ai-messages {
+    background: #0e1621;
+    background-image: radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  }
+  html.dark .erp-ai-bubble.ai,
+  body.dark-mode .erp-ai-bubble.ai,
+  [data-theme="dark"] .erp-ai-bubble.ai {
+    background: #182533;
+    color: #f1f5f9;
+  }
+  html.dark .erp-ai-bubble.user,
+  body.dark-mode .erp-ai-bubble.user,
+  [data-theme="dark"] .erp-ai-bubble.user {
+    background: #2b5278;
+    color: #f8fafc;
+  }
+  html.dark .erp-ai-bubble.user .erp-ai-bubble-meta,
+  body.dark-mode .erp-ai-bubble.user .erp-ai-bubble-meta,
+  [data-theme="dark"] .erp-ai-bubble.user .erp-ai-bubble-meta {
+    color: #93c5fd;
+  }
+</style>
+
+<script id="erpAiAssistantModule">
+/* === AI智能纯聊天页面（仅调用真实 Telegram Bot AI API · 每用户独立本地记录 · 设置已移入系统设置） === */
+(function () {
+  const AI_CFG_KEY = 'yg_jq_erp_ai_duty_cfg_v1';
+  const AI_CHAT_KEY_PREFIX = 'yg_jq_erp_ai_chat_user_v2_';
+  const DEFAULT_WEBHOOK = 'https://labzwgjzyjufanwqghuv.supabase.co/functions/v1/jq-telegram-bot-v2';
+  const AI_LOGO_SRC = "data:image/png;base64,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";
+
+  const ICONS = {
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+    send: '<svg class="erp-ai-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>',
+    trash: '<svg class="erp-ai-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+    check: '<svg class="erp-ai-ico text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+    clipboard: '<svg class="erp-ai-ico text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>',
+    plug: '<svg class="erp-ai-ico text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>'
+  };
+
+  const DEFAULT_AI_CFG = {
+    apiUrl: '',
+    authHeaderName: 'x-erp-ai-key',
+    authSecret: '',
+    useSupabaseJwt: true,
+    externalAsk: true,
+    sendFullContext: true
+  };
+
+  let isSending = false;
+
+  function esc(v) {
+    return typeof erpEscapeHtml === 'function'
+      ? erpEscapeHtml(String(v ?? ''))
+      : String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function safeUrl(raw) {
+    const t = String(raw || '').trim();
+    if (!t) return '';
+    try {
+      const u = new URL(t);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+      return u.toString();
+    } catch {
+      return '';
+    }
+  }
+
+  function loadCfg() {
+    try {
+      const raw = localStorage.getItem(AI_CFG_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return { ...DEFAULT_AI_CFG, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+    } catch {
+      return { ...DEFAULT_AI_CFG };
+    }
+  }
+
+  function saveCfg(cfg) {
+    try {
+      localStorage.setItem(AI_CFG_KEY, JSON.stringify({ ...DEFAULT_AI_CFG, ...(cfg || {}) }));
+    } catch {}
+  }
+
+  function getResolvedEndpoint(cfg) {
+    const custom = safeUrl(cfg.apiUrl);
+    if (custom) return custom;
+    const tgCfg = state && state.settings && state.settings.telegramBot;
+    const fromTg = safeUrl(tgCfg && tgCfg.webhookUrl);
+    return fromTg || DEFAULT_WEBHOOK;
+  }
+
+  // 聊天记录仅保存在当前浏览器按账号隔离，不写入 state、不同步给其他用户
+  function getUserChatKey() {
+    try {
+      const u = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+      const id = (u && (u.id || u.userId || u.username || u.name)) || 'guest';
+      return AI_CHAT_KEY_PREFIX + String(id).replace(/[^a-zA-Z0-9_\-]/g, '_');
+    } catch {
+      return AI_CHAT_KEY_PREFIX + 'guest';
+    }
+  }
+
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(getUserChatKey());
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.slice(-100) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveHistory(arr) {
+    try {
+      localStorage.setItem(getUserChatKey(), JSON.stringify((Array.isArray(arr) ? arr : []).slice(-100)));
+    } catch {}
+  }
+
+  function nowTimeStr() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    return `${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  function todayIso() {
+    if (typeof getTodayIsoDate === 'function') return getTodayIsoDate();
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  function copyText(text, msg) {
+    const val = String(text || '');
+    if (!val) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(val).then(() => showToast(msg || '已复制')).catch(() => fallbackCopy(val, msg));
+    } else {
+      fallbackCopy(val, msg);
+    }
+  }
+
+  function fallbackCopy(val, msg) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(msg || '已复制');
+    } catch {
+      showToast('复制失败，请手动选中复制');
+    }
+  }
+
+  function getSafeAuthToken() {
+    try {
+      if (typeof erpAuthSession !== 'undefined' && erpAuthSession && erpAuthSession.accessToken) {
+        return String(erpAuthSession.accessToken);
+      }
+      if (typeof ERP_DAILY_AUTH_KEY !== 'undefined') {
+        const raw = localStorage.getItem(ERP_DAILY_AUTH_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && (parsed.accessToken || parsed.access_token)) {
+            return String(parsed.accessToken || parsed.access_token);
+          }
+        }
+      }
+    } catch {}
+    return '';
+  }
+
+  function ensureProdEntry(deptId, orderId) {
+    if (!state.prod) state.prod = {};
+    if (!state.prod[deptId]) state.prod[deptId] = {};
+    if (!state.prod[deptId][orderId]) state.prod[deptId][orderId] = { opening: 0, daily: {} };
+    if (!state.prod[deptId][orderId].daily) state.prod[deptId][orderId].daily = {};
+    return state.prod[deptId][orderId];
+  }
+
+  function deptTotal(deptId, orderId) {
+    if (typeof getDeptTotalForOrder === 'function') return Number(getDeptTotalForOrder(deptId, orderId) || 0);
+    const e = state.prod && state.prod[deptId] && state.prod[deptId][orderId];
+    if (!e) return 0;
+    const sumDaily = Object.values(e.daily || {}).reduce((s, v) => s + Number(v || 0), 0);
+    return Number(e.opening || 0) + sumDaily;
+  }
+
+  function deptDaily(deptId, orderId, isoDate) {
+    const e = state.prod && state.prod[deptId] && state.prod[deptId][orderId];
+    return Number((e && e.daily && e.daily[isoDate]) || 0);
+  }
+
+  function getDeptList() {
+    return Array.isArray(DEPTS) && DEPTS.length
+      ? DEPTS
+      : [
+          { id: '1_裁剪', name: '裁剪' },
+          { id: '2_裁剪领包数', name: '裁剪领包数' },
+          { id: '3_车间', name: '车间' },
+          { id: '4_钉扣套结', name: '钉扣套结' },
+          { id: '5_大烫', name: '大烫' },
+          { id: '6_检验', name: '检验' },
+          { id: '7_包装', name: '包装' },
+          { id: '8_已出货', name: '已出货' }
+        ];
+  }
+
+  function resolveDeptId(raw) {
+    const s = String(raw || '').trim().toLowerCase();
+    if (!s) return '';
+    for (const d of getDeptList()) {
+      if (d.id.toLowerCase() === s || d.name.toLowerCase() === s) return d.id;
+    }
+    if (/裁剪领包|领包/.test(s)) return '2_裁剪领包数';
+    if (/裁剪|裁床|cut/.test(s)) return '1_裁剪';
+    if (/车间|缝制|车缝|sew/.test(s)) return '3_车间';
+    if (/钉扣|套结|锁眼|button/.test(s)) return '4_钉扣套结';
+    if (/大烫|整烫|熨烫|iron/.test(s)) return '5_大烫';
+    if (/检验|qc|质检|查货|inspect/.test(s)) return '6_检验';
+    if (/包装|pack/.test(s)) return '7_包装';
+    if (/出货|发货|ship/.test(s)) return '8_已出货';
+    return '';
+  }
+
+  function buildSnapshot() {
+    const today = todayIso();
+    const orders = Array.isArray(state.orders) ? state.orders : [];
+    const groups = Array.isArray(state.groups) ? state.groups : [];
+    const depts = getDeptList();
+    const allowPnl = typeof canSeePnl === 'function' ? canSeePnl() : false;
+
+    const totalOrderQty = orders.reduce((s, o) => s + Number(o.qty || 0), 0);
+    const deptTotals = {};
+    const deptToday = {};
+    depts.forEach(d => {
+      let tot = 0, td = 0;
+      orders.forEach(o => { tot += deptTotal(d.id, o.id); td += deptDaily(d.id, o.id, today); });
+      deptTotals[d.id] = tot;
+      deptToday[d.id] = td;
+    });
+
+    const attMap = (state.pnl && state.pnl.attendance) || {};
+    let todayWorkers = 0;
+    const todayAttByGroup = {};
+    groups.forEach(g => {
+      const w = Number((attMap[g] && attMap[g][today]) || 0);
+      if (w > 0) todayAttByGroup[g] = w;
+      todayWorkers += w;
+    });
+
+    const nowMs = new Date(today + 'T00:00:00').getTime();
+    const alerts = [];
+    orders.forEach(o => {
+      const qty = Number(o.qty || 0);
+      const shipped = deptTotal('8_已出货', o.id);
+      const owe = Math.max(0, qty - shipped);
+      if (owe <= 0 || !o.endDate) return;
+      const endMs = new Date(o.endDate + 'T00:00:00').getTime();
+      if (Number.isNaN(endMs)) return;
+      const diffDays = Math.round((endMs - nowMs) / 86400000);
+      if (diffDays <= 7) alerts.push({ style: o.style, group: o.group, customer: o.customer, endDate: o.endDate, diffDays, owe, qty });
+    });
+    alerts.sort((a, b) => a.diffDays - b.diffDays);
+
+    const qcDefects = Array.isArray(state.qcDefects) ? state.qcDefects : [];
+    const materials = Array.isArray(state.materials) ? state.materials : [];
+    const packingList = Array.isArray(state.packingList) ? state.packingList : [];
+    const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+
+    const snap = {
+      date: today,
+      operator: user ? { name: user.name || user.username, role: user.role, deptLabel: user.deptLabel || '' } : null,
+      groups,
+      summary: {
+        orderCount: orders.length,
+        totalOrderQty,
+        todayWorkers,
+        deptTotals,
+        deptToday,
+        qcDefectsCount: qcDefects.length,
+        totalRework: qcDefects.reduce((s, r) => s + Number(r.reworkQty || 0), 0),
+        totalScrap: qcDefects.reduce((s, r) => s + Number(r.scrapQty || 0), 0),
+        materialsCount: materials.length,
+        packingRows: packingList.length,
+        totalPackedCartons: packingList.reduce((s, r) => s + Number(r.cartons || 0), 0),
+        totalPackedPcs: packingList.reduce((s, r) => s + Number(r.totalPcs || 0), 0),
+        urgentAlertCount: alerts.length
+      },
+      todayAttByGroup,
+      urgentAlerts: alerts.slice(0, 20),
+      orders: orders.slice(0, 120).map(o => {
+        const ship = deptTotal('8_已出货', o.id);
+        const obj = {
+          id: o.id, group: o.group, customer: o.customer, style: o.style,
+          qty: Number(o.qty || 0), startDate: o.startDate || '', endDate: o.endDate || '',
+          cut: deptTotal('1_裁剪', o.id), sew: deptTotal('3_车间', o.id), shipped: ship,
+          owe: Math.max(0, Number(o.qty || 0) - ship),
+          todayCut: deptDaily('1_裁剪', o.id, today),
+          todaySew: deptDaily('3_车间', o.id, today),
+          todayShip: deptDaily('8_已出货', o.id, today),
+          note: o.note || ''
+        };
+        if (allowPnl) obj.unitPrice = Number(o.unitPrice || 0);
+        return obj;
+      })
+    };
+    if (allowPnl && typeof computePnlSummary === 'function') {
+      try {
+        const monthStart = today.slice(0, 7) + '-01';
+        const pnlRes = computePnlSummary(monthStart, today);
+        if (pnlRes && typeof pnlRes === 'object') {
+          snap.pnlMonthSummary = {
+            range: `${monthStart} ~ ${today}`,
+            revenue: Number(pnlRes.totalRevenue || pnlRes.revenue || 0),
+            cost: Number(pnlRes.totalCost || pnlRes.cost || 0),
+            profit: Number(pnlRes.totalProfit || pnlRes.profit || 0)
+          };
+        }
+      } catch {}
+    }
+    return snap;
+  }
+
+  function checkActionPermission(action) {
+    if (!action || !action.type) return { ok: false, reason: '无效操作类型' };
+    if (['create_order', 'create_group', 'update_order'].includes(action.type)) {
+      return (typeof canManageOrders === 'function' && !canManageOrders())
+        ? { ok: false, reason: '无排单/组别管理权限' } : { ok: true };
+    }
+    if (action.type === 'add_dept_output') {
+      const deptId = resolveDeptId(action.deptId || action.dept);
+      if (!deptId) return { ok: false, reason: '未识别工序' };
+      return (typeof canEditDept === 'function' && !canEditDept(deptId))
+        ? { ok: false, reason: `无【${deptId}】权限` } : { ok: true };
+    }
+    if (action.type === 'set_attendance') {
+      const u = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+      if (u && (u.role === 'admin' || u.role === 'manager')) return { ok: true };
+      return (typeof canEditDept === 'function' && canEditDept('3_车间')) ? { ok: true } : { ok: false, reason: '无考勤编辑权限' };
+    }
+    if (action.type === 'add_qc_defect') return (typeof erpCanEditExtension === 'function' && !erpCanEditExtension('qc_defects')) ? { ok: false, reason: '无次品台账权限' } : { ok: true };
+    if (action.type === 'add_packing_list') return (typeof erpCanEditExtension === 'function' && !erpCanEditExtension('packing_list')) ? { ok: false, reason: '无装箱单权限' } : { ok: true };
+    if (action.type === 'add_material_folder') return (typeof erpCanEditExtension === 'function' && !erpCanEditExtension('materials')) ? { ok: false, reason: '无面辅料权限' } : { ok: true };
+    return { ok: false, reason: '不支持的操作' };
+  }
+
+  function executeErpAction(action) {
+    const perm = checkActionPermission(action);
+    if (!perm.ok) return { ok: false, msg: `权限拦截：${perm.reason}` };
+    const t = action.type;
+    if (t === 'create_group') {
+      const name = String(action.name || '').trim();
+      if (!name) return { ok: false, msg: '组别名称不能为空' };
+      if (!Array.isArray(state.groups)) state.groups = [];
+      if (state.groups.includes(name)) return { ok: false, msg: `组别【${name}】已存在` };
+      state.groups.push(name);
+      if (typeof erpEnsureSortedGroups === 'function') erpEnsureSortedGroups();
+      saveState();
+      logAudit('CREATE', 'AI智能-新增组别', '', '', `通过 AI 新增组别：${name}`);
+      return { ok: true, msg: `已新增组别【${name}】` };
+    }
+    if (t === 'create_order') {
+      const style = String(action.style || '').trim();
+      if (!style) return { ok: false, msg: '款号不能为空' };
+      const group = String(action.group || (state.groups && state.groups[0]) || '1组').trim();
+      if (!Array.isArray(state.groups)) state.groups = [];
+      if (!state.groups.includes(group)) state.groups.push(group);
+      const qty = Math.max(0, Number(action.qty || 0));
+      const newOrder = {
+        id: 'o_' + Date.now() + '_' + Math.floor(Math.random() * 100),
+        group, customer: String(action.customer || '未填').trim() || '未填',
+        style, qty, unitPrice: Math.max(0, Number(action.unitPrice || 0)),
+        startDate: action.startDate || todayIso(), endDate: action.endDate || '', note: String(action.note || '').trim()
+      };
+      if (!Array.isArray(state.orders)) state.orders = [];
+      state.orders.push(newOrder);
+      saveState();
+      logAudit('CREATE', 'AI智能-新增订单', group, style, `通过 AI 新增排单：${group} / ${style} / ${qty}件`);
+      return { ok: true, msg: `已新增订单：${group} · ${style} · ${qty}件` };
+    }
+    if (t === 'update_order') {
+      const style = String(action.style || '').trim();
+      const target = (state.orders || []).find(o => o.style.toLowerCase() === style.toLowerCase() && (!action.group || o.group === action.group));
+      if (!target) return { ok: false, msg: `未找到款号【${style}】` };
+      const ch = [];
+      if (action.endDate) { target.endDate = String(action.endDate); ch.push(`交期=${target.endDate}`); }
+      if (action.note !== undefined) { target.note = String(action.note); ch.push(`备注=${target.note}`); }
+      if (action.qty !== undefined && !Number.isNaN(Number(action.qty))) { target.qty = Math.max(0, Number(action.qty)); ch.push(`数量=${target.qty}`); }
+      if (!ch.length) return { ok: false, msg: '无修改字段' };
+      saveState();
+      logAudit('UPDATE', 'AI智能-更新订单', target.group, target.style, ch.join(', '));
+      return { ok: true, msg: `已更新：${ch.join('，')}` };
+    }
+    if (t === 'add_dept_output') {
+      const deptId = resolveDeptId(action.deptId || action.dept);
+      const style = String(action.style || '').trim();
+      const order = (state.orders || []).find(o => o.style.toLowerCase() === style.toLowerCase() && (!action.group || o.group === action.group));
+      if (!order) return { ok: false, msg: `未找到款号【${style}】` };
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(action.date || '')) ? String(action.date) : todayIso();
+      const qty = Math.max(0, Number(action.qty || 0));
+      const entry = ensureProdEntry(deptId, order.id);
+      const oldVal = Number(entry.daily[date] || 0);
+      const nextVal = action.mode === 'set' ? qty : (oldVal + qty);
+      if (deptId !== '1_裁剪') {
+        const cutTot = deptTotal('1_裁剪', order.id);
+        const projected = deptTotal(deptId, order.id) - oldVal + nextVal;
+        if (projected > cutTot) return { ok: false, msg: `超出【1_裁剪】累计（${cutTot}件）` };
+      }
+      entry.daily[date] = nextVal;
+      saveState();
+      logAudit('UPDATE', 'AI智能-工序填报', order.group, order.style, `${deptId} ${date}：${oldVal} → ${nextVal}`);
+      return { ok: true, msg: `已填报【${deptId}】${date}：${nextVal}件` };
+    }
+    if (t === 'set_attendance') {
+      const group = String(action.group || '').trim();
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(action.date || '')) ? String(action.date) : todayIso();
+      const workers = Math.max(0, Math.round(Number(action.workers || 0)));
+      if (typeof ensureAttendanceMap === 'function') ensureAttendanceMap();
+      if (!state.pnl) state.pnl = {};
+      if (!state.pnl.attendance) state.pnl.attendance = {};
+      if (!state.pnl.attendance[group]) state.pnl.attendance[group] = {};
+      state.pnl.attendance[group][date] = workers;
+      saveState();
+      logAudit('UPDATE', 'AI智能-考勤填报', group, '', `${group} ${date} = ${workers}人`);
+      return { ok: true, msg: `已更新考勤：${group} ${date} = ${workers}人` };
+    }
+    if (t === 'add_qc_defect') {
+      if (!Array.isArray(state.qcDefects)) state.qcDefects = [];
+      const rec = {
+        id: 'qc_' + Date.now(), date: /^\d{4}-\d{2}-\d{2}$/.test(String(action.date || '')) ? String(action.date) : todayIso(),
+        group: String(action.group || (state.groups && state.groups[0]) || '1组'), style: String(action.style || ''),
+        dept: String(action.dept || '检验'), reason: String(action.reason || '未填原因'),
+        reworkQty: Math.max(0, Number(action.reworkQty || 0)), scrapQty: Math.max(0, Number(action.scrapQty || 0)),
+        note: String(action.note || 'AI填报')
+      };
+      state.qcDefects.unshift(rec);
+      saveState();
+      logAudit('CREATE', 'AI智能-次品返修', rec.group, rec.style, `${rec.reason} 返修${rec.reworkQty} 报废${rec.scrapQty}`);
+      return { ok: true, msg: `已新增次品记录：${rec.reason}` };
+    }
+    if (t === 'add_packing_list') {
+      if (!Array.isArray(state.packingList)) state.packingList = [];
+      const cartons = Math.max(0, Number(action.cartons || 0));
+      const pcsPerCarton = Math.max(0, Number(action.pcsPerCarton || 0));
+      const rec = {
+        id: 'pk_' + Date.now(), date: /^\d{4}-\d{2}-\d{2}$/.test(String(action.date || '')) ? String(action.date) : todayIso(),
+        customer: String(action.customer || '未填'), style: String(action.style || ''), poNo: String(action.poNo || ''),
+        cartonRange: String(action.cartonRange || ''), cartons, pcsPerCarton, totalPcs: cartons * pcsPerCarton,
+        remainPcs: Math.max(0, Number(action.remainPcs || 0)), note: String(action.note || 'AI填报')
+      };
+      state.packingList.unshift(rec);
+      saveState();
+      logAudit('CREATE', 'AI智能-出货装箱单', '', rec.style, `${cartons}箱 × ${pcsPerCarton}件`);
+      return { ok: true, msg: `已新增装箱单：${rec.totalPcs}件` };
+    }
+    if (t === 'add_material_folder') {
+      if (!Array.isArray(state.materials)) state.materials = [];
+      const style = String(action.style || '').trim();
+      if (!style) return { ok: false, msg: '款号不能为空' };
+      state.materials.push({ id: 'mat_folder_' + Date.now(), isFolder: true, style, styleName: String(action.styleName || ''), updatedAt: todayIso() });
+      saveState();
+      logAudit('CREATE', 'AI智能-面辅料款号', '', style, style);
+      return { ok: true, msg: `已新增面辅料款号：${style}` };
+    }
+    return { ok: false, msg: `不支持的操作：${t}` };
+  }
+
+  function logAudit(actionType, moduleName, deptName, styleNo, detail) {
+    if (typeof recordErpAuditLog === 'function') {
+      try { recordErpAuditLog({ actionType, moduleName, deptName, styleNo, detail }); } catch {}
+    }
+  }
+
+  function formatActionLabel(a) {
+    if (!a) return '';
+    switch (a.type) {
+      case 'create_order': return `新增订单：${a.group || '1组'} · ${a.style} · ${a.qty || 0}件`;
+      case 'create_group': return `新增组别：${a.name}`;
+      case 'update_order': return `修改订单：${a.style}`;
+      case 'add_dept_output': return `填报【${resolveDeptId(a.deptId || a.dept) || a.dept}】：${a.style} · ${a.qty}件`;
+      case 'set_attendance': return `考勤：${a.group} · ${a.workers}人`;
+      case 'add_qc_defect': return `次品记录：${a.style} · ${a.reason || ''}`;
+      case 'add_packing_list': return `装箱单：${a.style} · ${a.cartons || 0}箱×${a.pcsPerCarton || 0}件`;
+      case 'add_material_folder': return `面辅料款号：${a.style}`;
+      default: return JSON.stringify(a);
+    }
+  }
+
+  async function callTelegramBotAiApi(userText, history, cfg) {
+    const endpoint = getResolvedEndpoint(cfg);
+    if (!endpoint) throw new Error('未在系统设置中配置 Telegram Bot AI 接口地址');
+    const headers = { 'Content-Type': 'application/json' };
+    if (cfg.useSupabaseJwt) {
+      let jwt = '';
+      if (typeof erpEnsureFreshToken === 'function') {
+        try { jwt = await erpEnsureFreshToken(); } catch {}
+      }
+      if (!jwt) jwt = getSafeAuthToken();
+      if (jwt) headers['Authorization'] = 'Bearer ' + jwt;
+      if (typeof getSupabaseCfg === 'function') {
+        const sbCfg = getSupabaseCfg();
+        if (sbCfg && sbCfg.key) headers['apikey'] = sbCfg.key;
+      }
+    }
+    if (cfg.authSecret && String(cfg.authSecret).trim()) {
+      headers[String(cfg.authHeaderName || 'x-erp-ai-key').trim()] = String(cfg.authSecret).trim();
+    }
+    const payload = {
+      source: 'erp_web_ai',
+      mode: 'duty',
+      externalAsk: !!cfg.externalAsk,
+      message: userText,
+      history: (history || []).slice(-12).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.text || '') })),
+      erpContext: cfg.sendFullContext ? buildSnapshot() : { date: todayIso(), summary: buildSnapshot().summary },
+      actionSchema: [
+        'create_order {group, customer, style, qty, unitPrice, startDate, endDate, note}',
+        'create_group {name}',
+        'update_order {style, group, qty, endDate, note}',
+        'add_dept_output {deptId, style, group, date, qty, mode: add|set}',
+        'set_attendance {group, date, workers}',
+        'add_qc_defect {date, group, style, reason, reworkQty, scrapQty, note}',
+        'add_packing_list {date, customer, style, cartons, pcsPerCarton, note}',
+        'add_material_folder {style, styleName}'
+      ],
+      systemPromptHint: '你是仰光金泉制衣 ERP 系统的 AI 智能助手，与 Telegram Bot 共用云端 AI API。请基于 erpContext 回答所有系统数据问题；用户要求创建或填报表格数据时，请在 JSON 中返回 actions 数组；当 externalAsk=true 时，也允许回答对外问题与聊天。'
+    };
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 35000);
+    let resp;
+    try {
+      resp = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(payload), signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+    const rawText = await resp.text();
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}${rawText ? '：' + rawText.slice(0, 120) : ''}`);
+
+    let data;
+    try { data = JSON.parse(rawText); } catch {
+      return { text: rawText.trim() || '（无内容）', actions: [] };
+    }
+    let reply = data.reply ?? data.answer ?? data.text ?? data.message ?? data.output ?? '';
+    if (typeof reply !== 'string') reply = JSON.stringify(reply, null, 2);
+    const actions = Array.isArray(data.actions) ? data.actions.filter(a => a && a.type).map(a => ({ ...a, status: 'pending' })) : [];
+    return { text: reply || (actions.length ? '请确认以下操作：' : '（无内容）'), actions };
+  }
+
+  function drawMessages(container) {
+    const box = container.querySelector('#erpAiMessages');
+    if (!box) return;
+    const hist = loadHistory();
+    if (!hist.length) {
+      box.innerHTML = erpSanitizeHtml(`<div style="margin:auto;text-align:center;padding:24px 16px;"><div style="width:52px;height:52px;margin:0 auto 10px;border-radius:14px;background:#fff;border:1px solid #cbd5e1;padding:4px;overflow:hidden;box-shadow:0 4px 12px rgba(14,165,233,0.12);"><img src="${AI_LOGO_SRC}" alt="AI" style="width:100%;height:100%;object-fit:contain;border-radius:10px;" /></div><div style="font-size:13.5px;font-weight:700;color:#334155;">AI智能</div></div>`);
+      return;
+    }
+
+    box.innerHTML = erpSanitizeHtml(hist.map((m, mIdx) => {
+      const isUser = m.role === 'user';
+      const isErr = m.role === 'err';
+      const actionsHtml = Array.isArray(m.actions) && m.actions.length
+        ? m.actions.map((a, aIdx) => {
+            const st = a.status || 'pending';
+            const cls = st === 'done' ? 'done' : (st === 'cancelled' ? 'cancelled' : '');
+            const perm = checkActionPermission(a);
+            return `<div class="erp-ai-action-card ${cls}"><div class="font-bold flex items-center justify-between gap-2"><span class="flex items-center gap-1">${st === 'done' ? ICONS.check + '已写入' : st === 'cancelled' ? '已取消' : ICONS.clipboard + '待确认写入'}</span>${!perm.ok && st === 'pending' ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">无权限</span>' : ''}</div><div class="mt-1">${esc(formatActionLabel(a))}</div>${a.resultMsg ? `<div class="mt-1 text-[11px] font-semibold">${esc(a.resultMsg)}</div>` : ''}${st === 'pending' ? `<div class="flex items-center gap-2 mt-2"><button type="button" data-ai-exec="${mIdx}:${aIdx}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${perm.ok ? 'bg-sky-600 hover:bg-sky-700 text-white' : 'bg-slate-300 text-slate-500 cursor-not-allowed'}" ${perm.ok ? '' : 'disabled'}>确认写入</button><button type="button" data-ai-cancel="${mIdx}:${aIdx}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">取消</button></div>` : ''}</div>`;
+          }).join('')
+        : '';
+      const shortTime = String(m.time || '').split(' ').pop() || '';
+      const bCls = isUser ? 'user' : (isErr ? 'ai err' : 'ai');
+      return `<div class="erp-ai-msg-row ${isUser ? 'user' : 'ai'}">${isUser ? '' : `<div class="erp-ai-avatar"><img src="${AI_LOGO_SRC}" alt="AI" /></div>`}<div class="erp-ai-bubble ${bCls}"><div class="erp-ai-msg-text">${esc(m.text)}</div>${actionsHtml}<div class="erp-ai-bubble-meta"><span>${esc(shortTime)}</span><button type="button" data-ai-copy="${mIdx}" class="erp-ai-copy-btn" title="复制">${ICONS.copy}</button></div></div></div>`;
+    }).join(''));
+
+    box.querySelectorAll('[data-ai-copy]').forEach(btn => {
+      btn.onclick = () => { const h = loadHistory(); const idx = Number(btn.dataset.aiCopy); if (h[idx]) copyText(h[idx].text, '已复制'); };
+    });
+    box.querySelectorAll('[data-ai-exec]').forEach(btn => {
+      btn.onclick = () => {
+        const [mIdx, aIdx] = btn.dataset.aiExec.split(':').map(Number);
+        const h = loadHistory();
+        const act = h[mIdx] && h[mIdx].actions && h[mIdx].actions[aIdx];
+        if (!act || act.status !== 'pending') return;
+        const res = executeErpAction(act);
+        act.status = res.ok ? 'done' : 'pending';
+        act.resultMsg = res.msg;
+        saveHistory(h);
+        drawMessages(container);
+        showToast(res.ok ? '已写入表格' : res.msg);
+      };
+    });
+    box.querySelectorAll('[data-ai-cancel]').forEach(btn => {
+      btn.onclick = () => {
+        const [mIdx, aIdx] = btn.dataset.aiCancel.split(':').map(Number);
+        const h = loadHistory();
+        const act = h[mIdx] && h[mIdx].actions && h[mIdx].actions[aIdx];
+        if (!act) return;
+        act.status = 'cancelled';
+        saveHistory(h);
+        drawMessages(container);
+      };
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function sendMessage(container) {
+    if (isSending) return;
+    const inp = container.querySelector('#erpAiInput');
+    const sendBtn = container.querySelector('#erpAiSendBtn');
+    const dot = container.querySelector('#erpAiStatusDot');
+    const text = String((inp && inp.value) || '').trim();
+    if (!text) return;
+
+    const cfg = loadCfg();
+    const hist = loadHistory();
+    hist.push({ id: 'u_' + Date.now(), role: 'user', time: nowTimeStr(), text });
+    saveHistory(hist);
+    if (inp) inp.value = '';
+    drawMessages(container);
+
+    isSending = true;
+    if (sendBtn) sendBtn.disabled = true;
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+
+    try {
+      const result = await callTelegramBotAiApi(text, hist.slice(0, -1), cfg);
+      const nextHist = loadHistory();
+      nextHist.push({ id: 'a_' + Date.now(), role: 'ai', time: nowTimeStr(), text: result.text, actions: result.actions || [] });
+      saveHistory(nextHist);
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      drawMessages(container);
+    } catch (err) {
+      const msg = (err && err.message) ? err.message : '无法连接 AI 接口';
+      const nextHist = loadHistory();
+      nextHist.push({ id: 'e_' + Date.now(), role: 'err', time: nowTimeStr(), text: `连接真实 AI 失败：${msg}` });
+      saveHistory(nextHist);
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      drawMessages(container);
+    } finally {
+      isSending = false;
+      if (sendBtn) sendBtn.disabled = false;
+    }
+  }
+
+  // 纯聊天页面
+  window._renderAiAssistant = function (container) {
+    container.innerHTML = erpSanitizeHtml(`
+      <div class="erp-ai-pure-wrap">
+        <div class="erp-ai-topbar">
+          <div class="flex items-center gap-2 min-w-0">
+            <img src="${AI_LOGO_SRC}" alt="AI" class="w-7 h-7 rounded-full object-cover border border-sky-200 bg-white shrink-0" />
+            <span class="text-sm font-bold text-slate-900 truncate">AI智能</span>
+            <span id="erpAiStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="连接状态"></span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <label class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-lg bg-slate-100 text-slate-700 cursor-pointer whitespace-nowrap">
+              <input id="erpAiExtTopChk" type="checkbox" class="accent-sky-600" ${loadCfg().externalAsk ? 'checked' : ''} />
+              <span>对外询问</span>
+            </label>
+            <button id="erpAiExportBtn" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600">导出</button>
+            <button id="erpAiClearBtn" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-xs font-semibold text-slate-600">${ICONS.trash}<span>清空</span></button>
+          </div>
+        </div>
+        <div id="erpAiMessages" class="erp-ai-messages"></div>
+        <div class="erp-ai-inputbar">
+          <textarea id="erpAiInput" rows="1" placeholder="输入消息…" class="flex-1 resize-none px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500" style="min-height:40px;max-height:110px;"></textarea>
+          <button id="erpAiSendBtn" type="button" class="inline-flex items-center justify-center px-3.5 h-[40px] rounded-xl bg-sky-600 hover:bg-sky-700 text-white shrink-0 shadow-sm" title="发送">${ICONS.send}</button>
+        </div>
+      </div>
+    `);
+
+    drawMessages(container);
+
+    const inp = container.querySelector('#erpAiInput');
+    const sendBtn = container.querySelector('#erpAiSendBtn');
+    if (sendBtn) sendBtn.onclick = () => sendMessage(container);
+    if (inp) {
+      inp.onkeydown = e => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(container); }
+      };
+    }
+    const extChk = container.querySelector('#erpAiExtTopChk');
+    if (extChk) {
+      extChk.onchange = e => {
+        const c = loadCfg();
+        c.externalAsk = !!e.target.checked;
+        saveCfg(c);
+        showToast(c.externalAsk ? '已开启对外询问' : '已切换为仅系统数据');
+      };
+    }
+    const expBtn = container.querySelector('#erpAiExportBtn');
+    if (expBtn) {
+      expBtn.onclick = () => {
+        const h = loadHistory();
+        if (!h.length) { showToast('当前无聊天记录可导出'); return; }
+        const txt = h.map(m => `[${m.time || ''}] ${m.role === 'user' ? '我' : 'AI'}：\n${m.text}\n`).join('\n---\n\n');
+        const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `金泉ERP_AI对话_${todayIso()}.txt`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      };
+    }
+    container.querySelector('#erpAiClearBtn').onclick = async () => {
+      const ok = typeof erpSysConfirm === 'function' ? await erpSysConfirm('确认清空当前账号的 AI 聊天记录？', { title: '清空对话', okText: '确认' }) : true;
+      if (!ok) return;
+      saveHistory([]);
+      drawMessages(container);
+    };
+  };
+
+  // 将所有 AI 连接 Telegram Bot 的设置全部移至【系统设置】
+  if (typeof renderSettings === 'function') {
+    const _prevRenderSettingsForAi = renderSettings;
+    renderSettings = function (container) {
+      _prevRenderSettingsForAi(container);
+      const host = container && container.firstElementChild;
+      if (!host || host.querySelector('#erpAiSettingsDetails')) return;
+
+      const cfg = loadCfg();
+      const resolvedUrl = getResolvedEndpoint(cfg);
+
+      const det = document.createElement('details');
+      det.id = 'erpAiSettingsDetails';
+      det.className = 'bg-white rounded-xl border border-slate-900 overflow-hidden';
+      det.open = false;
+
+      const summary = document.createElement('summary');
+      summary.className = 'cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 px-4 py-4 font-bold text-slate-900 hover:bg-slate-50';
+      summary.innerHTML = erpSanitizeHtml(`
+        <span class="flex items-center gap-2">
+          <span class="text-sky-600">▸</span>
+          ${ICONS.plug}
+          <span>AI 智能接口设置（连接 Telegram Bot AI API）</span>
+        </span>
+        <span class="text-xs font-normal text-slate-500 ml-auto">点击展开 / 收起</span>
+      `);
+
+      const body = document.createElement('div');
+      body.className = 'p-4 border-t border-slate-200 space-y-3 text-sm';
+      body.innerHTML = erpSanitizeHtml(`
+        <div class="rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-xs text-sky-900">
+          AI智能页面仅使用云端真实 AI（复用 <strong>jq-telegram-bot-v2</strong> 中的 DeepSeek / OpenAI / Gemini Secrets），聊天记录按本机账号独立保存，不会同步给其他用户。
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">AI 接口地址（留空自动跟随 Telegram Bot）</label>
+          <input id="erpAiSetUrl" type="text" value="${esc(cfg.apiUrl)}" placeholder="${esc(resolvedUrl)}" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-xs bg-white" />
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">可选自定义鉴权 Header 名称</label>
+            <input id="erpAiSetHdr" type="text" value="${esc(cfg.authHeaderName)}" placeholder="x-erp-ai-key" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-xs bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">可选自定义鉴权口令（仅存本机）</label>
+            <input id="erpAiSetSec" type="password" value="${esc(cfg.authSecret)}" placeholder="留空或填写口令" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-xs bg-white" />
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-4 pt-1 text-xs text-slate-700">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="erpAiSetExt" type="checkbox" class="accent-sky-600" ${cfg.externalAsk ? 'checked' : ''} />
+            <span>允许对外询问与通用聊天</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="erpAiSetCtx" type="checkbox" class="accent-sky-600" ${cfg.sendFullContext ? 'checked' : ''} />
+            <span>自动附带全厂 ERP 实时数据上下文</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="erpAiSetJwt" type="checkbox" class="accent-sky-600" ${cfg.useSupabaseJwt ? 'checked' : ''} />
+            <span>请求附带当前登录会话 Token</span>
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button id="erpAiSetSaveBtn" type="button" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">保存 AI 接口配置</button>
+          <button id="erpAiSetTestBtn" type="button" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold">测试连通</button>
+        </div>
+        <div id="erpAiSetTestRes" class="hidden text-xs rounded-lg p-2.5 border"></div>
+      `);
+
+      det.append(summary, body);
+      const tgDet = host.querySelector('#tgBotMgmtDetails');
+      if (tgDet && tgDet.parentNode) {
+        tgDet.parentNode.insertBefore(det, tgDet.nextSibling);
+      } else {
+        host.appendChild(det);
+      }
+
+      body.querySelector('#erpAiSetSaveBtn').onclick = () => {
+        const next = {
+          apiUrl: body.querySelector('#erpAiSetUrl').value.trim(),
+          authHeaderName: body.querySelector('#erpAiSetHdr').value.trim() || 'x-erp-ai-key',
+          authSecret: body.querySelector('#erpAiSetSec').value,
+          externalAsk: !!body.querySelector('#erpAiSetExt').checked,
+          sendFullContext: !!body.querySelector('#erpAiSetCtx').checked,
+          useSupabaseJwt: !!body.querySelector('#erpAiSetJwt').checked
+        };
+        saveCfg(next);
+        showToast('已保存 AI 接口设置（仅存于本机）');
+      };
+
+      body.querySelector('#erpAiSetTestBtn').onclick = async () => {
+        const resEl = body.querySelector('#erpAiSetTestRes');
+        resEl.classList.remove('hidden');
+        resEl.textContent = '正在测试连接…';
+        resEl.className = 'text-xs rounded-lg p-2.5 border bg-slate-50 border-slate-200 text-slate-600';
+        const testCfg = {
+          apiUrl: body.querySelector('#erpAiSetUrl').value.trim(),
+          authHeaderName: body.querySelector('#erpAiSetHdr').value.trim() || 'x-erp-ai-key',
+          authSecret: body.querySelector('#erpAiSetSec').value,
+          externalAsk: !!body.querySelector('#erpAiSetExt').checked,
+          sendFullContext: false,
+          useSupabaseJwt: !!body.querySelector('#erpAiSetJwt').checked
+        };
+        try {
+          const r = await callTelegramBotAiApi('ping', [], testCfg);
+          resEl.textContent = `连接成功：${r.text}`;
+          resEl.className = 'text-xs rounded-lg p-2.5 border bg-emerald-50 border-emerald-200 text-emerald-700 font-semibold';
+        } catch (err) {
+          resEl.textContent = `连接失败：${(err && err.message) ? err.message : '网络或 CORS 异常'}`;
+          resEl.className = 'text-xs rounded-lg p-2.5 border bg-rose-50 border-rose-200 text-rose-700';
+        }
+      };
+    };
+  }
 })();
 </script>
 
