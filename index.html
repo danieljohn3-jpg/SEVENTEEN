@@ -509,6 +509,14 @@ function erpHtmlToText(value) {
   .wps-table tbody tr:nth-child(even) td:not(.cell-edit-daily):not(.cell-ro):not(.sun-td):not(.row-subtotal td):not(.row-grandtotal td) {
     background-color: #e8eef5;
   }
+  /* 基础排单表（订单主数据）不使用斑马深浅条纹 */
+  #baseOrderTable tbody tr:nth-child(even) td:not(.row-subtotal td):not(.row-grandtotal td):not(.erp-row-num-cell),
+  #baseOrderTable tbody tr:nth-child(odd) td:not(.row-subtotal td):not(.row-grandtotal td):not(.erp-row-num-cell) {
+    background-color: #ffffff;
+  }
+  #baseOrderTable tbody tr.row-active td:not(.erp-row-num-cell) {
+    background-color: #fef08a !important;
+  }
   .erp-black-table tbody tr:hover td {
     background-color: #dbeafe !important;
   }
@@ -834,6 +842,10 @@ function erpHtmlToText(value) {
           <svg id="extChevronIcon" class="w-3.5 h-3.5 transition-transform text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <nav id="extNav" class="space-y-1">
+          <button data-tab="output_ranking" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i data-lucide="trophy" class="w-4 h-4 shrink-0 text-amber-300"></i>
+            <span>产值排名（优先下班）</span>
+          </button>
           <button data-tab="qc_rework" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white">
             <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0 text-cyan-400"></i>
             <span>QC检验返工表</span>
@@ -1288,6 +1300,7 @@ const INITIAL_DATA = {
   sizeColors: [],
   packingList: [],
   bonusCfg: { targetPerWorker: 15.0, bonusRate: 20 },
+  rankingPrices: {},
   cellStyles: {},
   settings: {
     lang: 'zh', supabaseUrl: '', supabaseKey: '',
@@ -1471,6 +1484,7 @@ function cloneSyncSnapshot(s) {
       sizeColors: s.sizeColors || [],
       packingList: s.packingList || [],
       bonusCfg: s.bonusCfg || { targetPerWorker: 15.0, bonusRate: 20 },
+      rankingPrices: s.rankingPrices && typeof s.rankingPrices === 'object' ? s.rankingPrices : {},
       cellStyles: s.cellStyles || {}
     }));
   } catch (e) {
@@ -1635,7 +1649,7 @@ function captureLocalDiffIntoSyncMeta() {
   });
 
   // 7) 其它全部顶层表与配置段
-  const sectionKeys = ['groups', 'orders', 'hiddenOrderIds', 'unhiddenOrderIds', 'customDates', 'users', 'settings', 'qcDefects', 'materials', 'sizeColors', 'packingList', 'bonusCfg'];
+  const sectionKeys = ['groups', 'orders', 'hiddenOrderIds', 'unhiddenOrderIds', 'customDates', 'users', 'settings', 'qcDefects', 'materials', 'sizeColors', 'packingList', 'bonusCfg', 'rankingPrices'];
   sectionKeys.forEach(sk => {
     if (JSON.stringify(prev[sk]) !== JSON.stringify(curr[sk])) {
       _syncMeta.sections[sk] = true;
@@ -1827,6 +1841,9 @@ function mergeLocalChangesOntoRemote(remoteInput, local, meta, u, enforcePerm) {
   if (meta.sections?.bonusCfg) remote.bonusCfg = local.bonusCfg || { targetPerWorker: 15.0, bonusRate: 20 };
   else if (!remote.bonusCfg || typeof remote.bonusCfg !== 'object') remote.bonusCfg = local.bonusCfg || { targetPerWorker: 15.0, bonusRate: 20 };
 
+  if (meta.sections?.rankingPrices) remote.rankingPrices = (local.rankingPrices && typeof local.rankingPrices === 'object') ? local.rankingPrices : {};
+  else if (!remote.rankingPrices || typeof remote.rankingPrices !== 'object') remote.rankingPrices = (local.rankingPrices && typeof local.rankingPrices === 'object') ? local.rankingPrices : {};
+
   // 6) cellStyles（含清除）
   remote.cellStyles = (remote.cellStyles && typeof remote.cellStyles === 'object') ? remote.cellStyles : {};
   Object.keys(meta.cellStyles || {}).forEach(k => {
@@ -1872,6 +1889,7 @@ function buildSyncSignature(s) {
     sc: s.sizeColors,
     pl: s.packingList,
     bc: s.bonusCfg,
+    rp: s.rankingPrices,
     cs: s.cellStyles,
     h: s.hiddenOrderIds,
     cd: s.customDates,
@@ -1883,9 +1901,14 @@ function buildSyncSignature(s) {
 
 function applyCloudPayload(merged, preservePending = true) {
   if (!erpAuthSession || !merged || !Array.isArray(merged.orders)) throw new Error('服务器返回数据不完整');
+  // 只要存在本地未捕获修改(_erpDiffDirty)或 preservePending=true，就绝不能丢弃本地编辑
+  const shouldPreserve = !!(preservePending || (typeof _erpDiffDirty !== 'undefined' && _erpDiffDirty));
+  if (shouldPreserve && typeof flushPendingDiff === 'function') {
+    try { flushPendingDiff(); } catch (_e) {}
+  }
   erpSetServerProfile(merged);
   const clean = erpStripSecrets(merged);
-  const hadPending = preservePending && hasPendingSync();
+  const hadPending = shouldPreserve && hasPendingSync();
   const next = hadPending ? mergeLocalChangesOntoRemote(clean, state, _syncMeta, erpVerifiedProfile, true) : clean;
   // 身份、账号权限及审计从服务器取回，绝不接受本地合并或导入覆盖。
   next.users = clean.users || []; next.auditLogs = clean.auditLogs || [];
@@ -1896,6 +1919,42 @@ function applyCloudPayload(merged, preservePending = true) {
   next.pnl.records = next.pnl.records || []; next.pnl.attendance = next.pnl.attendance || {};
   next.pnl.prices = next.pnl.prices || {}; next.pnl.groupCosts = next.pnl.groupCosts || {};
   next.qcRework = next.qcRework || {}; next.cellStyles = next.cellStyles || {};
+  // 云端同步 MMK 排名单价：优先通过已接入云端同步的 cellStyles['__erp_rk_mmk_prices__'] 跨设备互通，同时兼容顶层 rankingPrices 与 localStorage
+  const _RK_CLOUD_KEY = '__erp_rk_mmk_prices__';
+  const _prevCsDirty = !!(typeof _syncMeta !== 'undefined' && _syncMeta && _syncMeta.cellStyles && _syncMeta.cellStyles[_RK_CLOUD_KEY]);
+  const _prevRpDirty = !!(typeof _syncMeta !== 'undefined' && _syncMeta && _syncMeta.sections && _syncMeta.sections.rankingPrices);
+  const _cloudCsRp = (merged && merged.cellStyles && typeof merged.cellStyles[_RK_CLOUD_KEY] === 'object' && merged.cellStyles[_RK_CLOUD_KEY]) ? merged.cellStyles[_RK_CLOUD_KEY] : null;
+  const _cloudTopRp = (merged && merged.rankingPrices && typeof merged.rankingPrices === 'object' && Object.keys(merged.rankingPrices).length > 0) ? merged.rankingPrices : null;
+  const _prevLocalRp = (state && state.rankingPrices && typeof state.rankingPrices === 'object') ? state.rankingPrices : {};
+  let _storedRp = {};
+  try {
+    const _rawRp = localStorage.getItem('yg_jq_erp_ranking_prices_v1');
+    if (_rawRp) {
+      const _parsedRp = JSON.parse(_rawRp);
+      if (_parsedRp && typeof _parsedRp === 'object' && !Array.isArray(_parsedRp)) _storedRp = _parsedRp;
+    }
+  } catch (_e) {}
+  next.cellStyles = (next.cellStyles && typeof next.cellStyles === 'object') ? next.cellStyles : {};
+  if ((_prevCsDirty || _prevRpDirty) && shouldPreserve) {
+    // 本地刚修改过，以本地为准并同步到云端 cellStyles 槽位
+    next.rankingPrices = Object.assign({}, _storedRp, _prevLocalRp);
+    next.cellStyles[_RK_CLOUD_KEY] = Object.assign({}, next.rankingPrices);
+  } else if (_cloudCsRp !== null) {
+    // 云端已保存（支持跨电脑/手机同步，含删除操作）
+    next.rankingPrices = Object.assign({}, _cloudCsRp);
+    next.cellStyles[_RK_CLOUD_KEY] = Object.assign({}, _cloudCsRp);
+    try { localStorage.setItem('yg_jq_erp_ranking_prices_v1', JSON.stringify(next.rankingPrices)); } catch (_e) {}
+  } else if (_cloudTopRp !== null) {
+    next.rankingPrices = Object.assign({}, _cloudTopRp);
+    next.cellStyles[_RK_CLOUD_KEY] = Object.assign({}, _cloudTopRp);
+    try { localStorage.setItem('yg_jq_erp_ranking_prices_v1', JSON.stringify(next.rankingPrices)); } catch (_e) {}
+  } else {
+    // 云端尚未写入该字段：保留本地已有单价并镜像到 cellStyles，方便下次同步直接上云
+    next.rankingPrices = Object.assign({}, _storedRp, _prevLocalRp);
+    if (Object.keys(next.rankingPrices).length > 0) {
+      next.cellStyles[_RK_CLOUD_KEY] = Object.assign({}, next.rankingPrices);
+    }
+  }
   next.hiddenOrderIds = next.hiddenOrderIds || []; next.unhiddenOrderIds = next.unhiddenOrderIds || []; next.customDates = next.customDates || [];
   ['qcDefects','materials','sizeColors','packingList'].forEach(k => { next[k] = Array.isArray(next[k]) ? next[k] : []; });
   state = next;
@@ -1923,39 +1982,103 @@ function flushPendingDiff() {
     captureLocalDiffIntoSyncMeta();
   }
 }
+function erpCommitActiveDirtyInput() {
+  try {
+    const el = document.activeElement;
+    if (el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) && !el.readOnly && !el.disabled && el.dataset && el.dataset.erpDirty === '1') {
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  } catch (_e) {}
+}
+
+function erpBuildWriteBody() {
+  const meta = JSON.parse(JSON.stringify(_syncMeta));
+  if (!canManageOrders()) ['orders','groups','hiddenOrderIds','unhiddenOrderIds','customDates'].forEach(k => delete meta.sections[k]);
+  if (!canSeePnl()) { meta.pnlRec = {upsert:{},delete:{}}; meta.pnlPrices = {}; meta.pnlCosts = {}; meta.pnlScalar = {}; }
+  delete meta.sections.users; // 所有账号修改都经服务端 Auth 管理函数。
+  if (!isAdminUser()) delete meta.sections.settings;
+  return { p_changes: { state: erpBusinessSnapshot(), meta } };
+}
+
+function erpTryKeepaliveFlush() {
+  try {
+    if (!isLoggedIn || !erpAuthSession || !erpAuthSession.accessToken) return;
+    erpCommitActiveDirtyInput();
+    flushPendingDiff();
+    if (!hasAnyDirtyFlag(_syncMeta)) return;
+    const cfg = getSupabaseCfg();
+    if (!cfg || !cfg.url || !cfg.key) return;
+    const bodyStr = JSON.stringify(erpBuildWriteBody());
+    // 浏览器 keepalive 单次上限约 64KB；超过时退回普通异步 pushToSupabase
+    if (bodyStr.length <= 60000) {
+      fetch(cfg.url.replace(/\/+$/, '') + '/rest/v1/rpc/erp_write', {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': cfg.key,
+          'Authorization': 'Bearer ' + erpAuthSession.accessToken
+        },
+        body: bodyStr
+      }).catch(() => {});
+    } else if (!_erpPushInFlight) {
+      pushToSupabase();
+    }
+  } catch (_e) {}
+}
+
 async function pushToSupabase() {
   if (!enforceActiveSession()) return false;
   flushPendingDiff();
   if (_erpPushInFlight) { _erpPushQueued = true; return false; }
   if (!hasAnyDirtyFlag(_syncMeta)) { clearPendingSync(); return true; }
-  _erpPushInFlight = true; const startSeq = _localEditSeq;
+  _erpPushInFlight = true;
+  const startSeq = _localEditSeq;
   try {
-    const meta = JSON.parse(JSON.stringify(_syncMeta));
-    if (!canManageOrders()) ['orders','groups','hiddenOrderIds','unhiddenOrderIds','customDates'].forEach(k => delete meta.sections[k]);
-    if (!canSeePnl()) { meta.pnlRec = {upsert:{},delete:{}}; meta.pnlPrices = {}; meta.pnlCosts = {}; meta.pnlScalar = {}; }
-    delete meta.sections.users; // 所有账号修改都经服务端 Auth 管理函数。
-    if (!isAdminUser()) delete meta.sections.settings;
     setCloudBadge('sync','服务端校验并保存中...');
-    const payload = await erpRpc('erp_write', {p_changes:{state:erpBusinessSnapshot(),meta}});
-    if (_localEditSeq === startSeq) {
-      clearPendingSync(); applyCloudPayload(payload, false); _lastSyncedBase = cloneSyncSnapshot(state);
-    } else { applyCloudPayload(payload, true); _erpPushQueued = true; }
-    setCloudBadge('ok',hasPendingSync() ? '仍有本页编辑待同步' : '服务器已确认保存'); return true;
+    const payload = await erpRpc('erp_write', erpBuildWriteBody());
+    // 关键修复：若请求飞行期间用户又修改了任何单元格（_erpDiffDirty=true 或 _localEditSeq 变化），
+    // 绝对不能清空待同步队列或用旧回执覆盖新编辑！
+    if (!_erpDiffDirty && _localEditSeq === startSeq) {
+      clearPendingSync();
+      applyCloudPayload(payload, false);
+      _lastSyncedBase = cloneSyncSnapshot(state);
+    } else {
+      applyCloudPayload(payload, true);
+      _erpPushQueued = true;
+    }
+    setCloudBadge('ok', (hasPendingSync() || _erpDiffDirty) ? '仍有本页编辑待同步' : '服务器已确认保存');
+    return true;
   } catch (error) {
     setCloudBadge('err','服务器未确认保存');
-    if (![400,401,403].includes(error.status)) scheduleSyncRetry();
-    else if (error.status === 400) showToast('服务器拒绝了数据变更，请核对权限与数据格式；修改尚未保存');
+    if (![400,401,403].includes(error.status)) {
+      scheduleSyncRetry();
+      showToast('网络不稳定，数据暂未同步到服务器，请勿立即关闭页面（系统正在自动重试）');
+    } else if (error.status === 400) {
+      showToast('服务器拒绝了数据变更，请核对权限与数据格式；修改尚未保存');
+    } else if (error.status === 403) {
+      showToast('当前账号无权保存此项修改，请确认权限');
+    }
     return false;
   } finally {
     _erpPushInFlight = false;
-    if (_erpPushQueued) { _erpPushQueued = false; setTimeout(() => { if (isLoggedIn && hasPendingSync()) pushToSupabase(); }, 150); }
+    if (_erpPushQueued) {
+      _erpPushQueued = false;
+      setTimeout(() => {
+        if (isLoggedIn && (hasPendingSync() || _erpDiffDirty)) pushToSupabase();
+      }, 100);
+    }
   }
 }
 async function pullFromCloud() { return pullFromSupabase(); }
 async function pushToCloud() { return pushToSupabase(); }
 function saveState() {
   if (!enforceActiveSession()) return false;
+  // 关键修复：每次编辑立即递增 _localEditSeq 并标记 pending，彻底消除 erp_write 飞行期间新编辑被静默覆盖的竞态 Bug
+  _localEditSeq += 1;
   _erpDiffDirty = true;
+  _syncMeta.pending = true;
+  _syncMeta.seq = _localEditSeq;
   if (typeof window._erpMarkUndoDirty === 'function') window._erpMarkUndoDirty();
   clearTimeout(_erpDiffTimer);
   _erpDiffTimer = setTimeout(() => {
@@ -1966,16 +2089,33 @@ function saveState() {
     }
     if (hasAnyDirtyFlag(_syncMeta)) {
       clearTimeout(cloudSyncTimer);
-      cloudSyncTimer = setTimeout(() => { cloudSyncTimer = null; pushToSupabase(); }, 300);
+      cloudSyncTimer = setTimeout(() => { cloudSyncTimer = null; pushToSupabase(); }, 180);
     }
-  }, 220);
+  }, 120);
   return true;
 }
 
-
+// 关闭页面、切后台、锁屏时立即提交并尽量发送保存请求
 window.addEventListener('beforeunload', event => {
+  erpCommitActiveDirtyInput();
   flushPendingDiff();
-  if (isLoggedIn && hasPendingSync()) { event.preventDefault(); event.returnValue = ''; }
+  if (isLoggedIn && (hasPendingSync() || _erpDiffDirty || _erpPushInFlight)) {
+    erpTryKeepaliveFlush();
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
+window.addEventListener('pagehide', () => {
+  erpTryKeepaliveFlush();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && isLoggedIn) {
+    erpCommitActiveDirtyInput();
+    flushPendingDiff();
+    if (hasAnyDirtyFlag(_syncMeta) && !_erpPushInFlight) {
+      pushToSupabase();
+    }
+  }
 });
 
 // 初始化基准快照（紧跟 loadState 之后）
@@ -2310,7 +2450,7 @@ function applyPermissionsUI() {
   const baseBtn = document.querySelector('.nav-btn[data-tab="base_orders"]');
   if (baseBtn) baseBtn.classList.toggle('hidden', !(isAdmin || isManager || allowOrderMgmt));
 
-  const isExtTab = ['qc_rework', 'qc_defects', 'materials', 'size_color', 'packing_list'].includes(activeTab);
+  const isExtTab = ['output_ranking', 'qc_rework', 'qc_defects', 'materials', 'size_color', 'packing_list'].includes(activeTab);
   const pbBtn = document.querySelector('.nav-btn[data-tab="piece_bonus"]');
   if (pbBtn) pbBtn.classList.toggle('hidden', !(isAdmin || isManager));
   const isPublicTab = activeTab === 'ai_assistant' || activeTab === 'settings' || activeTab === 'system_users' || activeTab === 'about' || activeTab === 'support' || isExtTab;
@@ -3087,12 +3227,19 @@ window._lastRenderKey = window._lastRenderKey || '';
 window._pendingFocusSelector = window._pendingFocusSelector || null;
 function getControlSelector(el) {
   if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'SELECT' && el.tagName !== 'TEXTAREA')) return null;
-  if (el.dataset.oid && el.dataset.date) return `input[data-oid="${el.dataset.oid}"][data-date="${el.dataset.date}"]`;
-  if (el.dataset.attGroup && el.dataset.attDate) return `input[data-att-group="${el.dataset.attGroup}"][data-att-date="${el.dataset.attDate}"]`;
-  if (el.dataset.qcrOid && el.dataset.qcrDate && el.dataset.qcrField) return `input[data-qcr-oid="${el.dataset.qcrOid}"][data-qcr-date="${el.dataset.qcrDate}"][data-qcr-field="${el.dataset.qcrField}"]`;
-  if (el.dataset.matEdit && el.dataset.matField) return `[data-mat-edit="${el.dataset.matEdit}"][data-mat-field="${el.dataset.matField}"]`;
-  if (el.dataset.scRi !== undefined && el.dataset.scSize) return `[data-sc-ri="${el.dataset.scRi}"][data-sc-size="${el.dataset.scSize}"]`;
-  if (el.dataset.oid && el.dataset.field) return `[data-oid="${el.dataset.oid}"][data-field="${el.dataset.field}"]`;
+  const esc = v => (typeof erpCssEscape === 'function' ? erpCssEscape(String(v ?? '')) : String(v ?? '').replace(/["\\]/g, '\\$&'));
+  if (el.dataset.oid && el.dataset.date) return `input[data-oid="${esc(el.dataset.oid)}"][data-date="${esc(el.dataset.date)}"]`;
+  if (el.dataset.attGroup && el.dataset.attDate) return `input[data-att-group="${esc(el.dataset.attGroup)}"][data-att-date="${esc(el.dataset.attDate)}"]`;
+  if (el.dataset.qcrOid && el.dataset.qcrDate && el.dataset.qcrField) return `input[data-qcr-oid="${esc(el.dataset.qcrOid)}"][data-qcr-date="${esc(el.dataset.qcrDate)}"][data-qcr-field="${esc(el.dataset.qcrField)}"]`;
+  if (el.dataset.matEdit && el.dataset.matField) return `[data-mat-edit="${esc(el.dataset.matEdit)}"][data-mat-field="${esc(el.dataset.matField)}"]`;
+  if (el.dataset.scRi !== undefined && el.dataset.scSz) return `[data-sc-ri="${esc(el.dataset.scRi)}"][data-sc-sz="${esc(el.dataset.scSz)}"]`;
+  if (el.dataset.scRi !== undefined && el.dataset.scSize) return `[data-sc-ri="${esc(el.dataset.scRi)}"][data-sc-size="${esc(el.dataset.scSize)}"]`;
+  if (el.dataset.scColorRi !== undefined) return `[data-sc-color-ri="${esc(el.dataset.scColorRi)}"]`;
+  if (el.dataset.pid && el.dataset.pf) return `[data-pid="${esc(el.dataset.pid)}"][data-pf="${esc(el.dataset.pf)}"]`;
+  if (el.dataset.pstyle) return `[data-pstyle="${esc(el.dataset.pstyle)}"]`;
+  if (el.dataset.gcost) return `[data-gcost="${esc(el.dataset.gcost)}"]`;
+  if (el.dataset.rkPriceKey) return `input[data-rk-price-key="${esc(el.dataset.rkPriceKey)}"]`;
+  if (el.dataset.oid && el.dataset.field) return `[data-oid="${esc(el.dataset.oid)}"][data-field="${esc(el.dataset.field)}"]`;
   return null;
 }
 
@@ -3202,6 +3349,11 @@ function render() {
     subEl.textContent = '记录箱号范围、每箱件数与实出总数，方便客户出货对账';
     if (typeof window._renderPackingList === 'function') window._renderPackingList(content);
     else content.innerHTML = erpSanitizeHtml('<div class="p-6 bg-amber-50 border border-amber-400 rounded-xl text-sm">正在加载出货装箱单，请刷新页面重试。</div>');
+  } else if (activeTab === 'output_ranking') {
+    titleEl.textContent = '车间产值排名表（优先下班）';
+    subEl.textContent = '仅取【3_车间】当天有填产量的款号与【考勤人数表】当天出勤人次 · 车间单价手写且独立于盈亏表';
+    if (typeof window._renderOutputRanking === 'function') window._renderOutputRanking(content);
+    else content.innerHTML = erpSanitizeHtml('<div class="p-6 bg-amber-50 border border-amber-400 rounded-xl text-sm">正在加载产值排名表，请刷新页面重试。</div>');
   } else if (activeTab === 'piece_bonus') {
     titleEl.textContent = '计件与超产奖金测算';
     subEl.textContent = '自动联动车间产值与考勤，估算各班组超产奖金池与人均奖金';
@@ -3240,8 +3392,9 @@ function render() {
       window.scrollTo(0, _savedWinY);
     }
     if (_savedFocusSel) {
-      const target = content.querySelector(_savedFocusSel);
-      if (target && !target.disabled) {
+      let target = null;
+      try { target = content.querySelector(_savedFocusSel); } catch (_e) { target = null; }
+      if (target && !target.disabled && !target.readOnly) {
         try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
       }
       window._pendingFocusSelector = null;
@@ -3856,12 +4009,42 @@ function renderAttendanceSheet(container) {
                   <td class="sticky-col sticky-secondary cell-calc text-rose-700" style="left:388px; width:90px;">$${erpEscapeHtml(fmtNum((mWorkers * std).toFixed(1)))}</td>
                 ` : ''}
                 ${monthDates.map(dt => {
-                  const v = gAtt[dt] || '';
-                  return `<td class="${erpEscapeHtml(editable ? 'cell-edit-daily' : 'cell-ro')} ${erpEscapeHtml(isSundayDate(dt) ? 'sun-td' : '')}" style="width:64px;"><input type="number" ${editable ? '' : 'readonly'} data-att-group="${erpEscapeHtml(g)}" data-att-date="${erpEscapeHtml(dt)}" value="${erpEscapeHtml(v)}" class="att-sheet-input cell-input" /></td>`;
+                  const v = gAtt[dt] !== undefined && gAtt[dt] !== null && gAtt[dt] !== '' && Number(gAtt[dt]) > 0 ? gAtt[dt] : '';
+                  return `<td class="${erpEscapeHtml(editable ? 'cell-edit-daily' : 'cell-ro')} ${erpEscapeHtml(isSundayDate(dt) ? 'sun-td' : '')}" style="width:64px;"><input type="number" min="0" step="1" inputmode="numeric" ${editable ? '' : 'readonly tabindex="-1"'} data-att-group="${erpEscapeHtml(g)}" data-att-date="${erpEscapeHtml(dt)}" value="${erpEscapeHtml(v)}" class="att-sheet-input cell-input" /></td>`;
                 }).join('')}
               </tr>
             `;
           }).join('')}
+          ${(() => {
+            let gtWorkers = 0, gtActiveDays = 0, gtCost = 0;
+            const gtDaily = monthDates.map(dt => {
+              let dSum = 0;
+              state.groups.forEach(g => { dSum += Number((att[g] || {})[dt] || 0); });
+              if (dSum > 0) gtActiveDays++;
+              gtWorkers += dSum;
+              return dSum;
+            });
+            state.groups.forEach(g => {
+              const gAtt = att[g] || {};
+              const std = Number(pnl.groupCosts[g] || 15);
+              let mW = 0;
+              monthDates.forEach(dt => { mW += Number(gAtt[dt] || 0); });
+              gtCost += mW * std;
+            });
+            return `
+              <tr class="row-grandtotal" id="attSheetGrandTotalRow">
+                <td class="sticky-col sticky-core font-bold text-center" style="left:0; width:72px;">全厂合计</td>
+                <td class="sticky-col sticky-secondary text-indigo-900 font-bold" style="left:72px; width:90px;">${erpEscapeHtml(fmtNum(gtWorkers))}</td>
+                <td class="sticky-col sticky-secondary font-bold" style="left:162px; width:72px;">${gtActiveDays} 天</td>
+                <td class="sticky-col sticky-secondary text-cyan-900 font-bold" style="left:234px; width:76px;">${erpEscapeHtml(gtActiveDays > 0 ? Math.round(gtWorkers / gtActiveDays) + ' 人' : '—')}</td>
+                ${showCostCols ? `
+                  <td class="sticky-col sticky-secondary" style="left:310px; width:78px;">—</td>
+                  <td class="sticky-col sticky-secondary text-rose-800 font-bold" style="left:388px; width:90px;">$${erpEscapeHtml(fmtNum(gtCost.toFixed(1)))}</td>
+                ` : ''}
+                ${monthDates.map((dt, di) => `<td class="text-right font-bold ${erpEscapeHtml(isSundayDate(dt) ? 'sun-td' : '')}" style="width:64px;">${gtDaily[di] > 0 ? erpEscapeHtml(fmtNum(gtDaily[di])) : ''}</td>`).join('')}
+              </tr>
+            `;
+          })()}
         </tbody>
       </table>
     </div>
@@ -3870,6 +4053,7 @@ function renderAttendanceSheet(container) {
   const tbl = document.getElementById('attSheetWpsTable');
   enableColumnResize(tbl);
   recomputeStickyOffsets(tbl);
+  requestAnimationFrame(() => recomputeStickyOffsets(tbl));
   bindRowHighlight(tbl);
 
   document.getElementById('attPrevMonthBtn').onclick = () => shiftMonth(-1);
@@ -3896,22 +4080,78 @@ function renderAttendanceSheet(container) {
   }
 
   if (editable) {
+    const updateAttRowAndGrandTotal = (g, dt, tr) => {
+      if (!tbl) return;
+      const gAtt = att[g] || {};
+      const std = Number(pnl.groupCosts[g] || 15);
+      let mWorkers = 0, activeDays = 0;
+      monthDates.forEach(d => {
+        const w = Number(gAtt[d] || 0);
+        mWorkers += w;
+        if (w > 0) activeDays++;
+      });
+      if (tr) {
+        const tds = tr.querySelectorAll('td:not(.erp-row-num-cell)');
+        if (tds[1]) tds[1].textContent = fmtNum(mWorkers);
+        if (tds[2]) tds[2].textContent = activeDays + ' 天';
+        if (tds[3]) tds[3].textContent = activeDays > 0 ? Math.round(mWorkers / activeDays) + ' 人' : '—';
+        if (showCostCols && tds[5]) tds[5].textContent = '$' + fmtNum((mWorkers * std).toFixed(1));
+      }
+      const gtTr = document.getElementById('attSheetGrandTotalRow');
+      if (gtTr) {
+        let gtWorkers = 0, gtActiveDays = 0, gtCost = 0;
+        const gtTds = gtTr.querySelectorAll('td:not(.erp-row-num-cell)');
+        const baseCol = showCostCols ? 6 : 4;
+        monthDates.forEach((d, di) => {
+          let dSum = 0;
+          state.groups.forEach(grp => { dSum += Number((att[grp] || {})[d] || 0); });
+          if (dSum > 0) gtActiveDays++;
+          gtWorkers += dSum;
+          if (d === dt && gtTds[baseCol + di]) gtTds[baseCol + di].textContent = dSum > 0 ? fmtNum(dSum) : '';
+        });
+        state.groups.forEach(grp => {
+          const ga = att[grp] || {};
+          const s = Number(pnl.groupCosts[grp] || 15);
+          let mW = 0;
+          monthDates.forEach(d => { mW += Number(ga[d] || 0); });
+          gtCost += mW * s;
+        });
+        if (gtTds[1]) gtTds[1].textContent = fmtNum(gtWorkers);
+        if (gtTds[2]) gtTds[2].textContent = gtActiveDays + ' 天';
+        if (gtTds[3]) gtTds[3].textContent = gtActiveDays > 0 ? Math.round(gtWorkers / gtActiveDays) + ' 人' : '—';
+        if (showCostCols && gtTds[5]) gtTds[5].textContent = '$' + fmtNum(gtCost.toFixed(1));
+      }
+    };
     const inputs = Array.from(container.querySelectorAll('.att-sheet-input'));
-    inputs.forEach((inp, idx) => {
+    inputs.forEach(inp => {
       inp.addEventListener('focus', () => inp.select());
+      inp.addEventListener('input', () => { inp.dataset.erpDirty = '1'; });
       inp.addEventListener('change', e => {
         const g = e.target.dataset.attGroup;
         const dt = e.target.dataset.attDate;
-        const val = Math.max(0, Number(e.target.value || 0));
+        const raw = String(e.target.value ?? '').trim();
+        const parsed = raw === '' ? 0 : Number(raw);
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          const prev = Number((att[g] || {})[dt] || 0);
+          e.target.value = prev > 0 ? String(prev) : '';
+          delete e.target.dataset.erpDirty;
+          showToast('考勤人数请输入大于或等于 0 的数字');
+          return;
+        }
+        const val = parsed;
         if (!att[g]) att[g] = {};
-        if (val === 0) delete att[g][dt];
-        else att[g][dt] = val;
+        if (val === 0) {
+          delete att[g][dt];
+          e.target.value = '';
+        } else {
+          att[g][dt] = val;
+        }
+        delete e.target.dataset.erpDirty;
         (state.pnl.records || []).forEach(r => { if (r.group === g && r.date === dt) r.workers = val; });
         saveState();
-        render();
+        updateAttRowAndGrandTotal(g, dt, e.target.closest('tr'));
         showToast(`${g} ${dt} 考勤人数已更新并联动盈亏`);
       });
-
     });
   }
 }
@@ -4167,8 +4407,8 @@ function renderPnlReport(container) {
                   <td class="sticky-col cell-calc text-indigo-800" style="left:154px; width:96px;">${erpEscapeHtml(fmtNum(mWorkers))}</td>
                   <td class="sticky-col cell-calc text-rose-700" style="left:250px; width:96px;">$${erpEscapeHtml(fmtNum((mWorkers * std).toFixed(1)))}</td>
                   ${monthDates.map(dt => {
-                    const v = gAtt[dt] || '';
-                    return `<td class="cell-edit-daily ${erpEscapeHtml(isSundayDate(dt) ? 'sun-td' : '')}" style="width:64px;"><input type="number" data-att-group="${erpEscapeHtml(g)}" data-att-date="${erpEscapeHtml(dt)}" value="${erpEscapeHtml(v)}" class="att-cell-input cell-input" /></td>`;
+                    const v = gAtt[dt] !== undefined && gAtt[dt] !== null && gAtt[dt] !== '' && Number(gAtt[dt]) > 0 ? gAtt[dt] : '';
+                    return `<td class="cell-edit-daily ${erpEscapeHtml(isSundayDate(dt) ? 'sun-td' : '')}" style="width:64px;"><input type="number" min="0" step="1" inputmode="numeric" data-att-group="${erpEscapeHtml(g)}" data-att-date="${erpEscapeHtml(dt)}" value="${erpEscapeHtml(v)}" class="att-cell-input cell-input" /></td>`;
                   }).join('')}
                 </tr>
               `;
@@ -4355,22 +4595,46 @@ function renderPnlReport(container) {
       ]);
     };
     const inputs = Array.from(container.querySelectorAll('.att-cell-input'));
-    inputs.forEach((inp, idx) => {
+    inputs.forEach(inp => {
       inp.addEventListener('focus', () => inp.select());
+      inp.addEventListener('input', () => { inp.dataset.erpDirty = '1'; });
       inp.addEventListener('change', e => {
         const g = e.target.dataset.attGroup;
         const dt = e.target.dataset.attDate;
-        const val = Math.max(0, Number(e.target.value || 0));
+        const raw = String(e.target.value ?? '').trim();
+        const parsed = raw === '' ? 0 : Number(raw);
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          const prev = Number((att[g] || {})[dt] || 0);
+          e.target.value = prev > 0 ? String(prev) : '';
+          delete e.target.dataset.erpDirty;
+          showToast('出勤人数请输入大于或等于 0 的数字');
+          return;
+        }
+        const val = parsed;
         if (!att[g]) att[g] = {};
-        if (val === 0) delete att[g][dt];
-        else att[g][dt] = val;
+        if (val === 0) {
+          delete att[g][dt];
+          e.target.value = '';
+        } else {
+          att[g][dt] = val;
+        }
+        delete e.target.dataset.erpDirty;
         // 同步到每日产值记录中的 workers
         (state.pnl.records || []).forEach(r => { if (r.group === g && r.date === dt) r.workers = val; });
         saveState();
-        render();
+        // 就地更新本行当月累计人次与当月成本，不重建整表不丢焦点
+        const tr = e.target.closest('tr');
+        if (tr) {
+          const gAtt = att[g] || {};
+          const std = Number(pnl.groupCosts[g] || 15);
+          let mWorkers = 0;
+          monthDates.forEach(d => { mWorkers += Number(gAtt[d] || 0); });
+          const tds = tr.querySelectorAll('td:not(.erp-row-num-cell)');
+          if (tds[2]) tds[2].textContent = fmtNum(mWorkers);
+          if (tds[3]) tds[3].textContent = '$' + fmtNum((mWorkers * std).toFixed(1));
+        }
         showToast(`${g} ${dt} 出勤人数已更新并重算盈亏`);
       });
-
     });
   } else if (pnlSubTab === 'daily') {
     document.getElementById('addPnlRowBtn').onclick = () => {
@@ -4773,19 +5037,36 @@ function renderBaseOrders(container) {
   if (restoreBtn) restoreBtn.onclick = () => { state.hiddenOrderIds = []; saveState(); render(); showToast('已恢复全部隐藏行'); };
 
   container.querySelectorAll('.base-input, .base-select').forEach(el => {
+    el.addEventListener('input', () => { el.dataset.erpDirty = '1'; });
     el.addEventListener('change', e => {
       const oid = e.target.dataset.oid;
       const field = e.target.dataset.field;
       const order = state.orders.find(x => x.id === oid);
       if (!order) return;
+      delete e.target.dataset.erpDirty;
       const oldStyle = String(order.style || '').trim();
       const oldGroup = String(order.group || '').trim();
-      order[field] = (field === 'qty' || field === 'unitPrice') ? Math.max(0, Number(e.target.value || 0)) : e.target.value;
+      if (field === 'qty' || field === 'unitPrice') {
+        const raw = String(e.target.value ?? '').trim();
+        const num = raw === '' ? 0 : Number(raw);
+        if (!Number.isFinite(num) || num < 0) {
+          e.target.value = String(order[field] ?? 0);
+          showToast('请输入大于或等于 0 的数字');
+          return;
+        }
+        order[field] = num;
+      } else {
+        order[field] = e.target.value;
+      }
       if (field === 'group') {
         const newGroup = String(order.group || '').trim();
         if (oldGroup && newGroup && oldGroup !== newGroup) {
           syncOrderAcrossAllDepts(order, oldGroup, oldStyle, newGroup, oldStyle);
         }
+        saveState();
+        showToast('排单已在本页更新，等待服务器确认保存');
+        render();
+        return;
       }
       if (field === 'unitPrice') {
         const st = String(order.style || '').trim();
@@ -4796,6 +5077,11 @@ function renderBaseOrders(container) {
           state.pnl.prices[st] = pr;
           (state.pnl.records || []).forEach(r => { if (String(r.style || '').trim() === st) r.price = pr; });
         }
+        // Sync other rows sharing the same style in-place without tearing down table
+        container.querySelectorAll('.base-input[data-field="unitPrice"]').forEach(inp => {
+          const o2 = state.orders.find(x => x.id === inp.dataset.oid);
+          if (o2 && String(o2.style || '').trim() === st && inp !== e.target) inp.value = String(pr);
+        });
       } else if (field === 'style') {
         const newStyle = String(order.style || '').trim();
         if (oldStyle && newStyle && oldStyle !== newStyle && state.pnl) {
@@ -4804,10 +5090,27 @@ function renderBaseOrders(container) {
           }
           syncOrderAcrossAllDepts(order, order.group, oldStyle, order.group, newStyle);
         }
+      } else if (field === 'qty' && tbl) {
+        const grp = order.group;
+        const gSumNew = state.orders.filter(o => o.group === grp && !hiddenSet.has(o.id)).reduce((s, o) => s + Number(o.qty || 0), 0);
+        const gtNew = state.orders.filter(o => !hiddenSet.has(o.id)).reduce((s, o) => s + Number(o.qty || 0), 0);
+        const tr = e.target.closest('tr');
+        let subTr = tr?.nextElementSibling;
+        while (subTr && !subTr.classList.contains('row-subtotal') && !subTr.classList.contains('row-grandtotal')) {
+          subTr = subTr.nextElementSibling;
+        }
+        if (subTr && subTr.classList.contains('row-subtotal')) {
+          const sTds = subTr.querySelectorAll('td:not(.erp-row-num-cell)');
+          if (sTds[1]) sTds[1].textContent = fmtNum(gSumNew);
+        }
+        const gtTr = tbl.querySelector('tr.row-grandtotal');
+        if (gtTr) {
+          const gtTds = gtTr.querySelectorAll('td:not(.erp-row-num-cell)');
+          if (gtTds[1]) gtTds[1].textContent = fmtNum(gtNew);
+        }
       }
       saveState();
       showToast('排单已在本页更新，等待服务器确认保存');
-      render();
     });
   });
 
@@ -4942,7 +5245,7 @@ function renderDeptSheet(container, dept, deptIdx) {
         ${hiddenSet.size > 0 ? `<button id="restoreDeptHiddenBtn" class="px-2.5 py-1 rounded border border-amber-600 bg-amber-50 text-amber-800 text-xs font-medium">恢复全部行</button>` : ''}
       </div>
       <div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-700">
-        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 font-semibold">本月合计 ${erpEscapeHtml(fmtNum(allMonthSum))} 件 · 活跃 ${erpEscapeHtml(allActiveDays)} 天 · 平均产量 ${erpEscapeHtml(allActiveDays > 0 ? fmtNum(allAvg) + ' 件/天' : '—')}</span>
+        <span id="deptMonthSummaryBadge" class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 font-semibold">本月合计 ${erpEscapeHtml(fmtNum(allMonthSum))} 件 · 活跃 ${erpEscapeHtml(allActiveDays)} 天 · 平均产量 ${erpEscapeHtml(allActiveDays > 0 ? fmtNum(allAvg) + ' 件/天' : '—')}</span>
         <span class="text-slate-600"><span class="inline-block w-2.5 h-2.5 bg-yellow-200 border border-amber-500 mr-1"></span>点击整行高亮</span>
       </div>
     </div>
@@ -5033,11 +5336,22 @@ function renderDeptSheet(container, dept, deptIdx) {
       }
     });
 
+    inp.addEventListener('input', () => { inp.dataset.erpDirty = '1'; });
     inp.addEventListener('change', e => {
       const oid = e.target.dataset.oid;
       const kind = e.target.dataset.kind;
       const dt = e.target.dataset.date;
-      const newVal = Math.max(0, Number(e.target.value || 0));
+      const raw = String(e.target.value ?? '').trim();
+      const parsed = raw === '' ? 0 : Number(raw);
+      delete e.target.dataset.erpDirty;
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        const entChk = getOrderDeptEntry(dept.id, oid);
+        const oldChk = kind === 'opening' ? Number(entChk.opening || 0) : Number(entChk.daily?.[dt] || 0);
+        e.target.value = oldChk === 0 ? '' : String(oldChk);
+        showToast('请输入大于或等于 0 的数字');
+        return;
+      }
+      const newVal = parsed;
       const entry = getOrderDeptEntry(dept.id, oid);
       const oldVal = kind === 'opening' ? Number(entry.opening || 0) : Number(entry.daily?.[dt] || 0);
       const order = state.orders.find(o => o.id === oid);
@@ -5082,26 +5396,34 @@ function renderDeptSheet(container, dept, deptIdx) {
         }
       }
       saveState();
-      // Fast in-place update to avoid tearing down entire table + DOMPurify on every number typed
+      // Fast in-place update using exact same formulas as full render (no DOM teardown / lost focus)
       let _didFastUpd = false;
       try {
         const _tr = e.target.closest('tr[data-oid]');
         if (_tr && order && tbl) {
           const _ent = getOrderDeptEntry(dept.id, oid);
-          const _upVal = deptIdx === 0 ? Number(order.qty || 0) : getDeptTotalForOrder('1_裁剪', oid);
-          const _openVal = Number(_ent.opening || 0);
+          const _upVal = getUpstreamTotal(deptIdx, order);
+          const _openVal = getPrevMonthCompletedForOrder(dept.id, oid, activeMonth);
           const _totVal = getDeptTotalForOrder(dept.id, oid);
           const _diffVal = _totVal - _upVal;
-          const _activeDays = Object.values(_ent.daily || {}).filter(v => Number(v) > 0).length;
-          const _avgVal = _activeDays > 0 ? (_totVal - _openVal) / _activeDays : 0;
+          let _rowMSum = 0, _rowADays = 0;
+          dates.forEach(d => {
+            const dv = Number(_ent.daily?.[d] || 0);
+            if (dv > 0) { _rowMSum += dv; _rowADays++; }
+          });
+          const _avgVal = _rowADays > 0 ? Math.round(_rowMSum / _rowADays) : 0;
           const _tds = _tr.querySelectorAll('td:not(.erp-row-num-cell)');
-          // Columns: 0=组别, 1=客户, 2=款号, 3=排单, 4=上道, 5=结余, 6=累计, 7=欠数, 8=达成率, 9=日均
+          // Columns: 0=组别, 1=客户, 2=款号, 3=排单, 4=上道, 5=上月完成, 6=累计, 7=欠数, 8=达成率, 9=日均
           if (_tds.length >= 10) {
+            _tds[4].textContent = fmtNum(_upVal);
+            _tds[5].textContent = fmtNum(_openVal);
             _tds[6].textContent = fmtNum(_totVal);
             _tds[7].textContent = fmtNum(_diffVal);
+            _tds[7].classList.toggle('text-rose-700', _diffVal < 0);
+            _tds[7].classList.toggle('text-emerald-700', _diffVal >= 0);
             _tds[8].textContent = fmtPct(_totVal, _upVal);
-            _tds[9].textContent = _activeDays > 0 ? fmtNum(_avgVal) : '—';
-            // Update group subtotal row if present right after this group's rows
+            _tds[9].textContent = _rowADays > 0 ? fmtNum(_avgVal) : '—';
+            // Update group subtotal row
             const _grp = order.group;
             const _grpOrders = visOrders.filter(o => o.group === _grp);
             let _subTr = _tr.nextElementSibling;
@@ -5109,45 +5431,59 @@ function renderDeptSheet(container, dept, deptIdx) {
               _subTr = _subTr.nextElementSibling;
             }
             if (_subTr && _subTr.classList.contains('row-subtotal')) {
-              const _gOpen = _grpOrders.reduce((a, o) => a + Number(getOrderDeptEntry(dept.id, o.id).opening || 0), 0);
+              const _gOpen = _grpOrders.reduce((a, o) => a + getPrevMonthCompletedForOrder(dept.id, o.id, activeMonth), 0);
               const _gTot = _grpOrders.reduce((a, o) => a + getDeptTotalForOrder(dept.id, o.id), 0);
-              const _gUp = _grpOrders.reduce((a, o) => a + (deptIdx === 0 ? Number(o.qty || 0) : getDeptTotalForOrder('1_裁剪', o.id)), 0);
+              const _gUp = _grpOrders.reduce((a, o) => a + getUpstreamTotal(deptIdx, o), 0);
+              const _gDailySums = dates.map(d => _grpOrders.reduce((a, o) => a + Number(getOrderDeptEntry(dept.id, o.id).daily?.[d] || 0), 0));
+              const _gMSum = _gDailySums.reduce((a, b) => a + b, 0);
+              const _gADays = _gDailySums.filter(v => v > 0).length;
+              const _gAvg = _gADays > 0 ? Math.round(_gMSum / _gADays) : 0;
               const _sTds = _subTr.querySelectorAll('td:not(.erp-row-num-cell)');
-              // subtotal row has colspan=3 at index 0, so index 3=opening, 4=total, 5=diff, 6=pct
+              // subtotal row has colspan=3 at index 0: 1=qty, 2=up, 3=prevDone, 4=tot, 5=owe, 6=pct, 7=avg, 8+i=daily
               if (_sTds.length >= 8) {
+                _sTds[2].textContent = fmtNum(_gUp);
                 _sTds[3].textContent = fmtNum(_gOpen);
                 _sTds[4].textContent = fmtNum(_gTot);
                 _sTds[5].textContent = fmtNum(_gTot - _gUp);
                 _sTds[6].textContent = fmtPct(_gTot, _gUp);
+                _sTds[7].textContent = _gADays > 0 ? fmtNum(_gAvg) : '—';
               }
               if (kind !== 'opening' && dt) {
                 const _dIdx = dates.indexOf(dt);
                 if (_dIdx >= 0 && _sTds[8 + _dIdx]) {
-                  const _gDay = _grpOrders.reduce((a, o) => a + Number(getOrderDeptEntry(dept.id, o.id).daily?.[dt] || 0), 0);
-                  _sTds[8 + _dIdx].textContent = _gDay ? fmtNum(_gDay) : '';
+                  _sTds[8 + _dIdx].textContent = _gDailySums[_dIdx] ? fmtNum(_gDailySums[_dIdx]) : '';
                 }
               }
             }
-            // Update grand total row
+            // Update grand total row + top banner badge
+            const _allOpen = visOrders.reduce((a, o) => a + getPrevMonthCompletedForOrder(dept.id, o.id, activeMonth), 0);
+            const _allTot = visOrders.reduce((a, o) => a + getDeptTotalForOrder(dept.id, o.id), 0);
+            const _allUp = visOrders.reduce((a, o) => a + getUpstreamTotal(deptIdx, o), 0);
+            const _allDailySums = dates.map(d => visOrders.reduce((a, o) => a + Number(getOrderDeptEntry(dept.id, o.id).daily?.[d] || 0), 0));
+            const _allMSum = _allDailySums.reduce((a, b) => a + b, 0);
+            const _allADays = _allDailySums.filter(v => v > 0).length;
+            const _allAvg = _allADays > 0 ? Math.round(_allMSum / _allADays) : 0;
             const _gtTr = tbl.querySelector('tr.row-grandtotal');
             if (_gtTr) {
-              const _allOpen = visOrders.reduce((a, o) => a + Number(getOrderDeptEntry(dept.id, o.id).opening || 0), 0);
-              const _allTot = visOrders.reduce((a, o) => a + getDeptTotalForOrder(dept.id, o.id), 0);
-              const _allUp = visOrders.reduce((a, o) => a + (deptIdx === 0 ? Number(o.qty || 0) : getDeptTotalForOrder('1_裁剪', o.id)), 0);
               const _gtTds = _gtTr.querySelectorAll('td:not(.erp-row-num-cell)');
               if (_gtTds.length >= 8) {
+                _gtTds[2].textContent = fmtNum(_allUp);
                 _gtTds[3].textContent = fmtNum(_allOpen);
                 _gtTds[4].textContent = fmtNum(_allTot);
                 _gtTds[5].textContent = fmtNum(_allTot - _allUp);
                 _gtTds[6].textContent = fmtPct(_allTot, _allUp);
+                _gtTds[7].textContent = _allADays > 0 ? fmtNum(_allAvg) : '—';
               }
               if (kind !== 'opening' && dt) {
                 const _dIdx = dates.indexOf(dt);
                 if (_dIdx >= 0 && _gtTds[8 + _dIdx]) {
-                  const _allDay = visOrders.reduce((a, o) => a + Number(getOrderDeptEntry(dept.id, o.id).daily?.[dt] || 0), 0);
-                  _gtTds[8 + _dIdx].textContent = _allDay ? fmtNum(_allDay) : '';
+                  _gtTds[8 + _dIdx].textContent = _allDailySums[_dIdx] ? fmtNum(_allDailySums[_dIdx]) : '';
                 }
               }
+            }
+            const _badge = document.getElementById('deptMonthSummaryBadge');
+            if (_badge) {
+              _badge.textContent = `本月合计 ${fmtNum(_allMSum)} 件 · 活跃 ${_allADays} 天 · 平均产量 ${_allADays > 0 ? fmtNum(_allAvg) + ' 件/天' : '—'}`;
             }
             _didFastUpd = true;
           }
@@ -6344,6 +6680,26 @@ async function erpTryRestoreDailySession() {
 window.addEventListener('DOMContentLoaded', () => { erpTryRestoreDailySession(); });
 
 document.getElementById('logoutBtn').onclick = async () => {
+  try {
+    if (typeof erpCommitActiveDirtyInput === 'function') erpCommitActiveDirtyInput();
+    if (typeof flushPendingDiff === 'function') flushPendingDiff();
+    if (_erpPushInFlight) {
+      showToast('正在等待未完成的保存...');
+      for (let i = 0; i < 40 && _erpPushInFlight; i++) {
+        await new Promise(r => setTimeout(r, 150));
+      }
+    }
+    if (hasAnyDirtyFlag(_syncMeta) || _erpDiffDirty) {
+      showToast('退出前正在保存未同步数据...');
+      const ok = await pushToSupabase();
+      if (!ok) {
+        const leave = typeof erpSysConfirm === 'function'
+          ? await erpSysConfirm('仍有部分数据尚未同步到服务器！现在退出可能导致这部分修改丢失，确定仍要退出吗？', { title: '未保存数据提醒', okText: '仍要退出', cancelText: '返回重试' })
+          : confirm('仍有部分数据尚未同步到服务器！确定仍要退出吗？');
+        if (!leave) return;
+      }
+    }
+  } catch (_e) {}
   const token = erpAuthSession?.accessToken;
   forceLogout();
   if (token) { try { await erpFetchJson('/auth/v1/logout?scope=local', {token}); } catch (_) {} }
@@ -6655,6 +7011,7 @@ document.addEventListener('change', e => {
   const afterVal = el.type === 'checkbox' ? (el.checked ? '开启' : '关闭') : el.value;
   const beforeVal = (_erpFieldBefore && _erpFieldBefore.el === el) ? _erpFieldBefore.val : '';
   if (String(beforeVal) === String(afterVal)) return;
+  if (_erpFieldBefore && _erpFieldBefore.el === el) _erpFieldBefore.val = afterVal;
 
   let styleNo = '-';
   const _oid = el.dataset && (el.dataset.oid || el.dataset.qcrOid);
@@ -7350,7 +7707,10 @@ let _erpSyncSignature = '';
 let _erpPullInFlight = false;
 async function erpAutoPullLatest() {
   if (!isLoggedIn || document.hidden || _erpPullInFlight || _erpPushInFlight || cloudSyncTimer) return;
-  if (hasPendingSync()) {
+  if (_erpDiffDirty && typeof flushPendingDiff === 'function') {
+    try { flushPendingDiff(); } catch (_e) {}
+  }
+  if (_erpDiffDirty || hasPendingSync()) {
     pushToCloud();
     return;
   }
@@ -7496,16 +7856,24 @@ window.addEventListener('focus', () => { if (!cloudSyncTimer && !_erpPushInFligh
           const prevActive = document.activeElement;
           const targetSel = getControlSelector(ctrl);
           window._pendingFocusSelector = targetSel;
-          // 先提交当前单元格已输入的数值（仅在确实未提交时），避免按 Enter / 方向键后重绘导致数据丢失
+          // 仅在单元格确实被修改且尚未提交时才触发 change，避免纯方向键移动误触重绘与多余同步
           if (prevActive && prevActive !== ctrl && (prevActive.tagName === 'INPUT' || prevActive.tagName === 'SELECT' || prevActive.tagName === 'TEXTAREA')) {
-            if (!prevActive.dataset.erpCommitted) {
-              try { prevActive.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+            if (!prevActive.dataset.erpCommitted && prevActive.dataset.erpDirty === '1') {
+              try {
+                prevActive.dataset.erpCommitted = '1';
+                prevActive.dispatchEvent(new Event('change', { bubbles: true }));
+                delete prevActive.dataset.erpDirty;
+                setTimeout(() => { try { delete prevActive.dataset.erpCommitted; } catch (_) {} }, 0);
+              } catch (e) {}
             }
           }
-          // 等待同步 render() 完成后再恢复目标单元格焦点
+          // 优先立即聚焦到目标单元格（原地更新无需等待整页重绘）；若发生了重绘则在下一帧兜底恢复
           const focusNow = () => {
-            const liveCtrl = (document.body.contains(ctrl) ? ctrl : (targetSel ? document.querySelector(targetSel) : null));
-            if (liveCtrl) {
+            let liveCtrl = document.body.contains(ctrl) ? ctrl : null;
+            if (!liveCtrl && targetSel) {
+              try { liveCtrl = document.querySelector(targetSel); } catch (_e) { liveCtrl = null; }
+            }
+            if (liveCtrl && !liveCtrl.disabled && !liveCtrl.readOnly) {
               try { liveCtrl.focus({ preventScroll: true }); } catch (e) { try { liveCtrl.focus(); } catch (_) {} }
               const liveTd = liveCtrl.closest('td');
               if (liveTd) {
@@ -7525,23 +7893,11 @@ window.addEventListener('focus', () => { if (!cloudSyncTimer && !_erpPushInFligh
             }
             window._pendingFocusSelector = null;
           };
-          requestAnimationFrame(() => focusNow());
-          return;
-        }
-        if (false) {
-          try { ctrl.focus({ preventScroll: true }); } catch (e) { ctrl.focus(); }
-          ensureCellVisible(td);
-          if (ctrl.select && ctrl.type !== 'number' && ctrl.type !== 'date') {
-            try { ctrl.select(); } catch (e) {}
+          if (document.body.contains(ctrl)) {
+            focusNow();
+          } else {
+            requestAnimationFrame(() => focusNow());
           }
-          const nc = getCellCoords(td);
-          if (nc) {
-            selTable = table;
-            selAnchor = { r: nc.r, c: nc.c };
-            selEnd = { r: nc.r, c: nc.c };
-            applyCellSelection();
-          }
-          requestAnimationFrame(() => { window._pendingFocusSelector = null; });
           return;
         }
       }
@@ -7634,12 +7990,15 @@ window.addEventListener('focus', () => { if (!cloudSyncTimer && !_erpPushInFligh
       if (table && td) {
         if (e.key === 'Enter' && !(active.tagName === 'TEXTAREA' && e.shiftKey)) {
           e.preventDefault();
-          // 无论是否在最后一行，先强制保存当前单元格数据
-          try {
-            active.dataset.erpCommitted = '1';
-            active.dispatchEvent(new Event('change', { bubbles: true }));
-            setTimeout(() => { try { delete active.dataset.erpCommitted; } catch {} }, 0);
-          } catch (err) {}
+          // 先提交当前单元格（仅提交一次），再平滑移至下一行可编辑单元格
+          if (!active.readOnly && !active.disabled) {
+            try {
+              active.dataset.erpCommitted = '1';
+              active.dispatchEvent(new Event('change', { bubbles: true }));
+              delete active.dataset.erpDirty;
+              setTimeout(() => { try { delete active.dataset.erpCommitted; } catch {} }, 0);
+            } catch (err) {}
+          }
           moveFocusByArrow(table, td, 1, 0);
           return;
         }
@@ -9155,17 +9514,43 @@ setInterval(() => { if (isLoggedIn) enforceActiveSession(); }, 25000);
     };
 
     container.querySelectorAll('[data-sc-ri]').forEach(inp => {
+      inp.addEventListener('input', () => { inp.dataset.erpDirty = '1'; });
       inp.onchange = () => {
         if (!erpCanEditExtension('size_color')) return;
+        delete inp.dataset.erpDirty;
         const ri = Number(inp.dataset.scRi);
         const sz = inp.dataset.scSz;
+        if (!activeSheet.rows[ri]) return;
         if (!activeSheet.rows[ri].qty) activeSheet.rows[ri].qty = {};
-        if (inp.value === '') delete activeSheet.rows[ri].qty[sz];
-        else activeSheet.rows[ri].qty[sz] = Math.max(0, Number(inp.value));
+        const raw = String(inp.value ?? '').trim();
+        if (raw === '') delete activeSheet.rows[ri].qty[sz];
+        else activeSheet.rows[ri].qty[sz] = Math.max(0, Number(raw) || 0);
         activeSheet.updatedAt = todayStr();
         const hit = syncSheetTotalToOrder(activeSheet);
         saveState();
-        render();
+        // 就地更新本行合计、本列合计与总计，不重建 DOM 不丢焦点
+        const scTbl = document.getElementById('scMatrixTable');
+        if (scTbl) {
+          const tr = inp.closest('tr');
+          if (tr) {
+            const rowTot = activeSheet.sizes.reduce((s, k) => s + Number(activeSheet.rows[ri].qty?.[k] || 0), 0);
+            const rCells = Array.from(tr.children).filter(td => !td.classList.contains('erp-row-num-cell'));
+            if (rCells.length >= 2) rCells[rCells.length - 2].textContent = fmtNum(rowTot);
+          }
+          const tbodyRows = Array.from(scTbl.querySelectorAll('tbody tr'));
+          const gtTr = tbodyRows[tbodyRows.length - 1];
+          if (gtTr) {
+            const gtCells = Array.from(gtTr.children).filter(td => !td.classList.contains('erp-row-num-cell'));
+            const si = activeSheet.sizes.indexOf(sz);
+            if (si >= 0 && gtCells[1 + si]) {
+              const colTot = activeSheet.rows.reduce((s, r) => s + Number(r.qty?.[sz] || 0), 0);
+              gtCells[1 + si].textContent = fmtNum(colTot);
+            }
+            if (gtCells.length >= 2) {
+              gtCells[gtCells.length - 2].textContent = fmtNum(sheetTotal(activeSheet));
+            }
+          }
+        }
         if (hit > 0) showToast(`已自动更新排单数量：${fmtNum(sheetTotal(activeSheet))} 件`);
       };
     });
@@ -10122,7 +10507,7 @@ const ERP_LOGO_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAC
   // Bidirectional paste: WPS/Excel Ctrl+C -> Ctrl+V into any table cell input
   document.addEventListener('paste', (e) => {
     const active = document.activeElement;
-    if (!active || active.tagName !== 'INPUT') return;
+    if (!active || (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA') || active.readOnly || active.disabled) return;
     const td = active.closest('td');
     const tr = active.closest('tr');
     const tbl = active.closest('table');
@@ -10145,7 +10530,7 @@ const ERP_LOGO_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAC
       for (let dc = 0; dc < cols.length; dc++) {
         const targetTd = targetTr.cells[startC + dc];
         if (!targetTd) break;
-        const inp = targetTd.querySelector('input:not([disabled]), select:not([disabled])');
+        const inp = targetTd.querySelector('input:not([disabled]):not([readonly]), select:not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])');
         if (!inp) continue;
         inp.value = cols[dc].trim();
         inp.dispatchEvent(new Event('change', { bubbles: true }));
@@ -10511,13 +10896,17 @@ const ERP_LOGO_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAC
     }
     const oid = getActiveOrderId(tr);
     if (oid && activeTab === 'base_orders') {
+      if (typeof canManageOrders === 'function' && !canManageOrders()) {
+        showToast('无权限删除订单行');
+        return;
+      }
       if (!(await erpSysConfirm('确定删除这一条订单行吗？', { title: '删除订单行' }))) return;
       state.orders = state.orders.filter(o => o.id !== oid);
+      if (typeof DEPTS !== 'undefined') DEPTS.forEach(d => { if (state.prod && state.prod[d.id]) delete state.prod[d.id][oid]; });
       saveState(); render(); showToast('已删除该订单行');
       return;
     }
-    tr.remove();
-    showToast('已移除此行显示');
+    showToast('此报表不支持直接删除行，如需隐藏请选择「隐藏行」');
   }
 
   // Listen for right-click on any editable data table row
@@ -10600,7 +10989,7 @@ const ERP_LOGO_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAC
     if (act === 'cut') {
       const txt = inp ? inp.value : (td?.innerText || '').trim();
       try { await navigator.clipboard.writeText(txt); } catch {}
-      if (inp && !inp.disabled) { inp.value = ''; inp.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (inp && !inp.disabled && !inp.readOnly) { inp.value = ''; inp.dispatchEvent(new Event('change', { bubbles: true })); }
       hideMenu();
       showToast('已剪切');
       return;
@@ -10608,7 +10997,7 @@ const ERP_LOGO_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAC
     if (act === 'paste') {
       try {
         const txt = await navigator.clipboard.readText();
-        if (inp && !inp.disabled) {
+        if (inp && !inp.disabled && !inp.readOnly) {
           inp.focus();
           inp.value = txt.trim();
           inp.dispatchEvent(new Event('change', { bubbles: true }));
@@ -10619,7 +11008,7 @@ const ERP_LOGO_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAC
       return;
     }
     if (act === 'clear') {
-      if (inp && !inp.disabled) {
+      if (inp && !inp.disabled && !inp.readOnly) {
         inp.value = '';
         inp.dispatchEvent(new Event('change', { bubbles: true }));
         showToast('已清除内容');
@@ -12123,8 +12512,9 @@ const ERP_LOGO_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAC
     const host = container && container.firstElementChild;
     if (!host || host.querySelector('#tgBotMgmtDetails')) return;
 
-    const cfg = getTgConfig();
     const isAdmin = typeof isAdminUser === 'function' ? isAdminUser() : false;
+    if (!isAdmin) return;
+    const cfg = getTgConfig();
     const esc = erpEscapeHtml;
     const modeMap = {
       draft: { text: '试运行 · 草稿模式', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
@@ -13499,6 +13889,8 @@ const ERP_LOGO_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAC
     const _prevRenderSettingsForAi = renderSettings;
     renderSettings = function (container) {
       _prevRenderSettingsForAi(container);
+      const isAdmin = typeof isAdminUser === 'function' ? isAdminUser() : false;
+      if (!isAdmin) return;
       const host = container && container.firstElementChild;
       if (!host || host.querySelector('#erpAiSettingsDetails')) return;
 
@@ -13607,6 +13999,848 @@ const ERP_LOGO_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAC
       };
     };
   }
+})();
+</script>
+
+
+<script id="erpOutputRankingModule">
+/* === 车间产值排名表（优先下班模式 · 缅币 MMK · 现代SVG图标 · 独立3D单价设置子页面） === */
+(function () {
+  // 注入专用 3D 按钮样式（仅注入一次）
+  if (!document.getElementById('erpRk3dBtnStyle')) {
+    const st = document.createElement('style');
+    st.id = 'erpRk3dBtnStyle';
+    st.textContent = `
+      .rk-3d-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 14px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        font-weight: 800;
+        line-height: 1.2;
+        cursor: pointer;
+        user-select: none;
+        border: 1.5px solid #312e81;
+        color: #ffffff;
+        background: linear-gradient(180deg, #6366f1 0%, #4338ca 100%);
+        box-shadow: 0 4px 0 #1e1b4b, 0 7px 14px rgba(67, 56, 202, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+      }
+      .rk-3d-btn:hover {
+        filter: brightness(1.06);
+        transform: translateY(-1px);
+        box-shadow: 0 5px 0 #1e1b4b, 0 10px 18px rgba(67, 56, 202, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      }
+      .rk-3d-btn:active {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 #1e1b4b, 0 2px 6px rgba(67, 56, 202, 0.22), inset 0 1px 2px rgba(0, 0, 0, 0.18);
+      }
+      .rk-3d-btn.is-back {
+        border-color: #0f172a;
+        color: #ffffff;
+        background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+        box-shadow: 0 4px 0 #020617, 0 7px 14px rgba(15, 23, 42, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      }
+      .rk-3d-btn.is-back:hover {
+        box-shadow: 0 5px 0 #020617, 0 10px 18px rgba(15, 23, 42, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+      }
+      .rk-3d-btn.is-back:active {
+        box-shadow: 0 1px 0 #020617, 0 2px 6px rgba(15, 23, 42, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.22);
+      }
+      .rk-3d-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        background: rgba(255, 255, 255, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.32);
+        color: #ffffff;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  // 现代线性 SVG 图标库（无 Emoji）
+  const RK_ICONS = {
+    trophy: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+    award: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>',
+    star: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    crown: '<svg class="w-4 h-4 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>',
+    coins: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>',
+    arrowLeft: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>',
+    chevLeft: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
+    chevRight: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
+    layers: '<svg class="w-4 h-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>',
+    packageIcon: '<svg class="w-4 h-4 shrink-0 text-cyan-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+    banknote: '<svg class="w-4 h-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>',
+    checkCircle: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>',
+    clock: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+    download: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>',
+    info: '<svg class="w-4 h-4 shrink-0 text-amber-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>'
+  };
+
+  const RK_STORAGE_KEY = 'yg_jq_erp_ranking_prices_v1';
+  const RK_CLOUD_CELL_KEY = '__erp_rk_mmk_prices__';
+
+  function loadStoredRankingPrices() {
+    try {
+      const raw = localStorage.getItem(RK_STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (_e) {
+      return {};
+    }
+  }
+
+  function persistRankingPricesLocal(prices) {
+    const clean = {};
+    if (prices && typeof prices === 'object') {
+      Object.keys(prices).forEach(k => {
+        const nk = normalizeStyleKey(k);
+        const v = prices[k];
+        if (nk && v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v)) && Number(v) >= 0) {
+          clean[nk] = Number(v);
+        }
+      });
+    }
+    // 同步镜像到已接入云端同步的 cellStyles 槽位，确保通过 erp_write/erp_read 跨设备同步
+    if (!state.cellStyles || typeof state.cellStyles !== 'object') state.cellStyles = {};
+    state.cellStyles[RK_CLOUD_CELL_KEY] = Object.assign({}, clean);
+    try {
+      localStorage.setItem(RK_STORAGE_KEY, JSON.stringify(clean));
+    } catch (_e) {}
+  }
+
+  function ensureRankingPrices() {
+    if (!state.rankingPrices || typeof state.rankingPrices !== 'object') state.rankingPrices = {};
+    const cloudCs = (state.cellStyles && typeof state.cellStyles[RK_CLOUD_CELL_KEY] === 'object' && state.cellStyles[RK_CLOUD_CELL_KEY]) ? state.cellStyles[RK_CLOUD_CELL_KEY] : null;
+    if (cloudCs && Object.keys(cloudCs).length > 0 && Object.keys(state.rankingPrices).length === 0) {
+      state.rankingPrices = Object.assign({}, cloudCs);
+    } else if (Object.keys(state.rankingPrices).length === 0) {
+      const stored = loadStoredRankingPrices();
+      if (Object.keys(stored).length > 0) {
+        state.rankingPrices = Object.assign({}, stored);
+        if (!state.cellStyles || typeof state.cellStyles !== 'object') state.cellStyles = {};
+        state.cellStyles[RK_CLOUD_CELL_KEY] = Object.assign({}, stored);
+      }
+    }
+    return state.rankingPrices;
+  }
+
+  function normalizeStyleKey(s) {
+    return String(s ?? '').trim().replace(/\s+/g, ' ');
+  }
+
+  function getRankPriceKey(order) {
+    const st = normalizeStyleKey(order?.style);
+    return st || String(order?.id || '').trim();
+  }
+
+  // 安全读取单价库中已填好的 MMK 单价（兼容去除首尾空格与大小写差异）
+  function readSavedRankingPrice(pKey, order) {
+    const prices = ensureRankingPrices();
+    if (Object.prototype.hasOwnProperty.call(prices, pKey) && prices[pKey] !== '' && prices[pKey] !== null && prices[pKey] !== undefined) {
+      return Number(prices[pKey]);
+    }
+    const normTarget = pKey.toUpperCase();
+    for (const k of Object.keys(prices)) {
+      if (normalizeStyleKey(k).toUpperCase() === normTarget && prices[k] !== '' && prices[k] !== null && prices[k] !== undefined) {
+        return Number(prices[k]);
+      }
+    }
+    if (order && order.id && Object.prototype.hasOwnProperty.call(prices, order.id) && prices[order.id] !== '' && prices[order.id] !== null && prices[order.id] !== undefined) {
+      return Number(prices[order.id]);
+    }
+    return '';
+  }
+
+  function canEditRankingPrice() {
+    if (typeof isAdminUser === 'function' && isAdminUser()) return true;
+    if (typeof canManageOrders === 'function' && canManageOrders()) return true;
+    if (typeof canSeePnl === 'function' && canSeePnl()) return true;
+    if (typeof canEditDept === 'function' && canEditDept('3_车间')) return true;
+    return false;
+  }
+
+  function getTodayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function shiftDateStr(dateStr, deltaDays) {
+    const [y, m, d] = String(dateStr || getTodayStr()).split('-').map(Number);
+    const dt = new Date(y, (m || 1) - 1, (d || 1) + deltaDays);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  }
+
+  function fmtMmk(n) {
+    const v = Number(n || 0);
+    if (!Number.isFinite(v)) return '0';
+    const isInt = Math.abs(v - Math.round(v)) < 0.005;
+    return v.toLocaleString('en-US', {
+      minimumFractionDigits: isInt ? 0 : 2,
+      maximumFractionDigits: isInt ? 0 : 2
+    });
+  }
+
+  function fmtMmkFull(n) {
+    return `${fmtMmk(n)} MMK`;
+  }
+
+  function collectAllOrderStyles() {
+    const map = new Map();
+    const hiddenSet = new Set(Array.isArray(state.hiddenOrderIds) ? state.hiddenOrderIds : []);
+    (state.orders || []).forEach(o => {
+      if (!o || !o.id) return;
+      const pKey = getRankPriceKey(o);
+      if (!pKey) return;
+      if (!map.has(pKey)) {
+        const rawPrice = readSavedRankingPrice(pKey, o);
+        map.set(pKey, {
+          priceKey: pKey,
+          style: String(o.style || pKey),
+          customer: String(o.customer || '—'),
+          groups: new Set(),
+          totalOrderQty: 0,
+          orderCount: 0,
+          hiddenOnly: hiddenSet.has(o.id),
+          rawPrice: rawPrice === '' ? '' : Number(rawPrice)
+        });
+      }
+      const item = map.get(pKey);
+      if (o.group) item.groups.add(o.group);
+      item.totalOrderQty += Number(o.qty || 0);
+      item.orderCount += 1;
+      if (!hiddenSet.has(o.id)) item.hiddenOnly = false;
+      if ((!item.customer || item.customer === '—') && o.customer) item.customer = String(o.customer);
+    });
+    const list = Array.from(map.values()).map(item => ({
+      ...item,
+      groupsText: Array.from(item.groups).join(' / ') || '未分组'
+    }));
+    const grpOrder = new Map();
+    (state.groups || []).forEach((g, idx) => grpOrder.set(g, idx));
+    list.sort((a, b) => {
+      const ga = a.groupsText.split(' / ')[0];
+      const gb = b.groupsText.split(' / ')[0];
+      const ia = grpOrder.has(ga) ? grpOrder.get(ga) : 999;
+      const ib = grpOrder.has(gb) ? grpOrder.get(gb) : 999;
+      if (ia !== ib) return ia - ib;
+      return String(a.style).localeCompare(String(b.style));
+    });
+    return list;
+  }
+
+  function collectDayData(rankDate) {
+    const att = (state.pnl && state.pnl.attendance && typeof state.pnl.attendance === 'object') ? state.pnl.attendance : {};
+    const rows = [];
+    const groupMap = new Map();
+
+    // 仅取【3_车间】当天有填产量 (> 0) 的款号，自动读取【全部排单款号 · 排名专用单价库】中填好的 MMK 单价
+    (state.orders || []).forEach(o => {
+      if (!o || !o.id) return;
+      const sewEntry = state.prod && state.prod['3_车间'] ? state.prod['3_车间'][o.id] : null;
+      const qty = Number(sewEntry?.daily?.[rankDate] || 0);
+      if (!(qty > 0)) return;
+
+      const pKey = getRankPriceKey(o);
+      const saved = readSavedRankingPrice(pKey, o);
+      const price = (saved !== '' && Number.isFinite(Number(saved)) && Number(saved) >= 0) ? Number(saved) : 0;
+      const value = qty * price;
+      const workers = Number((att[o.group] && att[o.group][rankDate]) || 0);
+
+      rows.push({
+        oid: o.id,
+        group: o.group || '未分组',
+        customer: o.customer || '—',
+        style: o.style || '—',
+        priceKey: pKey,
+        qty,
+        rawPrice: saved === '' ? '' : Number(saved),
+        price,
+        value,
+        workers,
+        perWorkerVal: workers > 0 ? value / workers : 0
+      });
+
+      if (!groupMap.has(o.group || '未分组')) {
+        groupMap.set(o.group || '未分组', {
+          group: o.group || '未分组',
+          styleCount: 0,
+          totalQty: 0,
+          totalValue: 0,
+          workers
+        });
+      }
+      const gm = groupMap.get(o.group || '未分组');
+      gm.styleCount += 1;
+      gm.totalQty += qty;
+      gm.totalValue += value;
+      gm.workers = workers;
+    });
+
+    const rankings = Array.from(groupMap.values()).map(g => ({
+      ...g,
+      perWorkerVal: g.workers > 0 ? g.totalValue / g.workers : 0
+    })).sort((a, b) => {
+      // 按人均产值(MMK/人)从高到低排下班顺序；未填考勤但有产值的组次于已算出人均产值的组
+      if (Math.abs(b.perWorkerVal - a.perWorkerVal) > 0.0001) return b.perWorkerVal - a.perWorkerVal;
+      if (Math.abs(b.totalValue - a.totalValue) > 0.0001) return b.totalValue - a.totalValue;
+      return b.totalQty - a.totalQty;
+    });
+
+    rankings.forEach((g, idx) => { g.rank = idx + 1; });
+
+    const rankOrderMap = new Map();
+    rankings.forEach(g => rankOrderMap.set(g.group, g.rank));
+    rows.sort((a, b) => {
+      const ra = rankOrderMap.get(a.group) || 999;
+      const rb = rankOrderMap.get(b.group) || 999;
+      if (ra !== rb) return ra - rb;
+      if (Math.abs(b.perWorkerVal - a.perWorkerVal) > 0.0001) return b.perWorkerVal - a.perWorkerVal;
+      return b.value - a.value;
+    });
+
+    const totalQtyAll = rows.reduce((s, r) => s + r.qty, 0);
+    const totalValAll = rows.reduce((s, r) => s + r.value, 0);
+    const totalWorkersAll = rankings.reduce((s, g) => s + (g.workers > 0 ? g.workers : 0), 0);
+
+    return { rows, rankings, totalQtyAll, totalValAll, totalWorkersAll };
+  }
+
+  function rankMedalHtml(rank) {
+    if (rank === 1) return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-400 font-extrabold text-xs">${RK_ICONS.trophy}<span>第 1 名</span></span>`;
+    if (rank === 2) return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-800 border border-slate-400 font-bold text-xs">${RK_ICONS.award}<span>第 2 名</span></span>`;
+    if (rank === 3) return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-900 border border-orange-300 font-bold text-xs">${RK_ICONS.award}<span>第 3 名</span></span>`;
+    return `<span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-xs">第 ${rank} 名</span>`;
+  }
+
+  function offWorkBadgeHtml(rank, totalVal, workers, perWorkerVal) {
+    if (!(totalVal > 0)) return `<span class="inline-flex items-center gap-1 text-xs text-slate-400">${RK_ICONS.clock}<span>待填写单价</span></span>`;
+    if (!(workers > 0) || !(perWorkerVal > 0)) return `<span class="inline-flex items-center gap-1 text-xs text-rose-600">${RK_ICONS.clock}<span>待填考勤人数</span></span>`;
+    if (rank === 1) return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-400 font-bold text-xs">${RK_ICONS.star}<span>最优先下班</span></span>`;
+    if (rank === 2) return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300 font-semibold text-xs">${RK_ICONS.checkCircle}<span>第 2 批下班</span></span>`;
+    if (rank === 3) return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-xs">${RK_ICONS.checkCircle}<span>第 3 批下班</span></span>`;
+    return `<span class="text-xs text-slate-600">第 ${rank} 批下班</span>`;
+  }
+
+  function buildRankTableRowsHtml(rankings) {
+    const esc = erpEscapeHtml;
+    if (!rankings.length) {
+      return `<tr><td colspan="8" class="py-8 text-center text-slate-500 text-sm">当天【3_车间】暂无填报产量的数据，请先在【3_车间】录入当天产量，或切换其他日期。</td></tr>`;
+    }
+    return rankings.map(g => {
+      const trCls = g.rank === 1 && g.perWorkerVal > 0
+        ? 'bg-amber-50/70'
+        : (g.rank === 2 && g.perWorkerVal > 0 ? 'bg-slate-50/80' : '');
+      return `
+        <tr class="${trCls}">
+          <td class="text-center font-bold">${rankMedalHtml(g.rank)}</td>
+          <td class="text-center font-extrabold text-slate-900 text-sm">${esc(g.group)}</td>
+          <td class="text-center">${g.styleCount} 款</td>
+          <td class="text-right font-semibold text-slate-800">${esc(fmtNum(g.totalQty))}</td>
+          <td class="text-right font-semibold ${g.workers > 0 ? 'text-indigo-800' : 'text-rose-600'}">${g.workers > 0 ? esc(fmtNum(g.workers)) + ' 人' : '未填考勤'}</td>
+          <td class="text-right font-bold ${g.totalValue > 0 ? 'text-emerald-700' : 'text-slate-400'}">${esc(fmtMmkFull(g.totalValue))}</td>
+          <td class="text-right font-extrabold text-base ${g.perWorkerVal > 0 ? 'text-cyan-800' : 'text-slate-400'}">${g.workers > 0 ? esc(fmtMmkFull(g.perWorkerVal)) : '—'}</td>
+          <td class="text-center">${offWorkBadgeHtml(g.rank, g.totalValue, g.workers, g.perWorkerVal)}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function updateRankingSummaryDom(rankDate) {
+    const data = collectDayData(rankDate);
+    const rankTbody = document.getElementById('rkGroupTbody');
+    if (rankTbody) rankTbody.innerHTML = erpSanitizeHtml(buildRankTableRowsHtml(data.rankings));
+
+    const kpiTop = document.getElementById('rkKpiTop');
+    const kpiMeta = document.getElementById('rkKpiMeta');
+    const kpiQty = document.getElementById('rkKpiQty');
+    const kpiVal = document.getElementById('rkKpiVal');
+    const top = data.rankings[0];
+    if (kpiTop) {
+      if (top && top.perWorkerVal > 0) {
+        kpiTop.textContent = `${top.group} · ${fmtMmkFull(top.perWorkerVal)}/人`;
+      } else if (top && top.totalValue > 0) {
+        kpiTop.textContent = `${top.group}（待填考勤）`;
+      } else if (top) {
+        kpiTop.textContent = `${top.group}（待填单价）`;
+      } else {
+        kpiTop.textContent = '暂无数据';
+      }
+    }
+    if (kpiMeta) kpiMeta.textContent = `${data.rankings.length} 组 · ${data.rows.length} 款`;
+    if (kpiQty) kpiQty.textContent = `${fmtNum(data.totalQtyAll)} 件`;
+    if (kpiVal) kpiVal.textContent = fmtMmkFull(data.totalValAll);
+
+    const allStyles = collectAllOrderStyles();
+    const filled = allStyles.filter(s => s.rawPrice !== '' && Number(s.rawPrice) > 0).length;
+    const libBadge = document.getElementById('rkLibFilledBadge');
+    if (libBadge) libBadge.textContent = `已填 ${filled} / ${allStyles.length} 款`;
+    const btnBadge = document.getElementById('rkOpenLibBtnBadge');
+    if (btnBadge) btnBadge.textContent = `${filled}/${allStyles.length}`;
+  }
+
+  // 子页面：全部排单款号 · 排名专用单价库（MMK）
+  function renderPriceLibSubPage(container, rankDate, editable) {
+    const esc = erpEscapeHtml;
+    const allStyles = collectAllOrderStyles();
+    const filledCount = allStyles.filter(s => s.rawPrice !== '' && Number(s.rawPrice) > 0).length;
+
+    container.innerHTML = erpSanitizeHtml(`
+      <div class="space-y-4">
+        <div class="bg-white p-3 rounded-xl border border-slate-900 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="rkBackToRankingBtn" type="button" class="rk-3d-btn is-back">
+              ${RK_ICONS.arrowLeft}
+              <span>退出并返回产值排名表</span>
+            </button>
+            <div>
+              <div class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <span>全部排单款号 · 排名专用单价库（缅币 MMK）</span>
+                <span id="rkLibFilledBadge" class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-300 text-xs font-bold">已填 ${filledCount} / ${allStyles.length} 款</span>
+              </div>
+              <div class="text-xs text-slate-600 mt-0.5">独立于盈亏表，填好的 MMK 单价会自动同步至【车间产值排名表】参与计算</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <input id="rkLibSearchInp" type="text" placeholder="搜索款号 / 客户 / 组别..." class="px-2.5 py-1.5 rounded-lg bg-white text-slate-900 border border-slate-400 outline-none w-52" />
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold text-slate-700">
+              <input id="rkLibOnlyEmptyChk" type="checkbox" class="accent-indigo-600" />
+              <span>只看未填单价</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-900 overflow-hidden">
+          <div class="px-4 py-2 bg-indigo-50 border-b border-slate-300 text-xs text-indigo-950 flex flex-wrap items-center justify-between gap-2">
+            <span>所有【基础排单表】已排好的款号都在这里，填好一次 <strong>MMK 单价</strong> 后点击左上角返回，产值排名表会自动用这里的单价计算。</span>
+            <span class="font-semibold text-indigo-800">${editable ? '按 Enter 自动跳下一行，自动保存' : '当前账号为只读模式'}</span>
+          </div>
+          <div class="overflow-x-auto max-h-[68vh] overflow-y-auto">
+            <table id="rkPriceLibTable" class="w-full text-sm border-collapse rk-custom-table wps-table">
+              <thead class="sticky top-0 z-10">
+                <tr class="bg-slate-800 text-white">
+                  <th class="py-2 px-3 text-center w-28">组别</th>
+                  <th class="py-2 px-3 text-center w-28">客户</th>
+                  <th class="py-2 px-3 text-center w-40">款号</th>
+                  <th class="py-2 px-3 text-right w-28">排单总数量</th>
+                  <th class="py-2 px-3 text-right w-44">排名单价(手写 MMK)</th>
+                  <th class="py-2 px-3 text-center w-24">状态</th>
+                </tr>
+              </thead>
+              <tbody id="rkPriceLibTbody">
+                ${allStyles.length === 0 ? `
+                  <tr><td colspan="6" class="py-10 text-center text-slate-500 text-sm">基础排单表中暂无款号。</td></tr>
+                ` : allStyles.map(s => {
+                  const hasP = s.rawPrice !== '' && Number(s.rawPrice) > 0;
+                  const searchTxt = `${s.groupsText} ${s.customer} ${s.style}`.toLowerCase();
+                  return `
+                    <tr data-rk-lib-search="${esc(searchTxt)}" data-rk-has-price="${hasP ? '1' : '0'}" class="border-b border-slate-300 hover:bg-slate-50 ${s.hiddenOnly ? 'opacity-65' : ''}">
+                      <td class="text-center font-semibold text-slate-800">${esc(s.groupsText)}</td>
+                      <td class="text-center text-slate-700">${esc(s.customer)}</td>
+                      <td class="text-center font-bold text-slate-900">${esc(s.style)}${s.hiddenOnly ? ' <span class="text-[10px] px-1 rounded bg-slate-200 text-slate-600">已隐藏</span>' : ''}</td>
+                      <td class="text-right text-slate-700">${esc(fmtNum(s.totalOrderQty))}</td>
+                      <td class="p-0 ${editable ? 'cell-edit-daily' : 'cell-ro'}">
+                        <input type="number" min="0" step="1" inputmode="decimal"
+                          ${editable ? '' : 'readonly tabindex="-1"'}
+                          data-rk-price-key="${esc(s.priceKey)}"
+                          value="${s.rawPrice === '' ? '' : esc(s.rawPrice)}"
+                          placeholder="手写 MMK"
+                          class="rk-lib-price-input cell-input text-right font-bold text-indigo-800" />
+                      </td>
+                      <td data-rk-lib-status="${esc(s.priceKey)}" class="text-center">
+                        ${hasP
+                          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-bold">已设置</span>`
+                          : `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-300 text-[11px] font-medium">未填</span>`}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `);
+
+    const commitLibInputEl = (el, showMsg) => {
+      if (!el || !el.dataset) return;
+      const pKey = normalizeStyleKey(el.dataset.rkPriceKey);
+      if (!pKey) return;
+      const raw = String(el.value ?? '').trim();
+      const prices = ensureRankingPrices();
+      delete el.dataset.erpDirty;
+      if (raw === '') {
+        delete prices[pKey];
+      } else {
+        const parsed = Number(raw);
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          if (showMsg) {
+            const prev = readSavedRankingPrice(pKey, null);
+            el.value = prev === '' ? '' : String(prev);
+            showToast('排名单价请输入大于或等于 0 的缅币数值');
+          }
+          return;
+        }
+        prices[pKey] = parsed;
+      }
+      persistRankingPricesLocal(prices);
+      const hasP = Object.prototype.hasOwnProperty.call(prices, pKey) && Number(prices[pKey]) > 0;
+      const escAttr = typeof erpCssEscape === 'function' ? erpCssEscape(pKey) : pKey;
+      const statusCell = container.querySelector(`[data-rk-lib-status="${escAttr}"]`);
+      if (statusCell) {
+        statusCell.innerHTML = erpSanitizeHtml(hasP
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-bold">已设置</span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-300 text-[11px] font-medium">未填</span>`);
+      }
+      const tr = el.closest('tr');
+      if (tr) tr.dataset.rkHasPrice = hasP ? '1' : '0';
+      const allNow = collectAllOrderStyles();
+      const filledNow = allNow.filter(s => s.rawPrice !== '' && Number(s.rawPrice) > 0).length;
+      const libBadge = document.getElementById('rkLibFilledBadge');
+      if (libBadge) libBadge.textContent = `已填 ${filledNow} / ${allNow.length} 款`;
+      if (showMsg) {
+        saveState();
+        showToast(`已保存【${pKey}】排名单价(MMK)并同步云端（独立于盈亏表）`);
+      }
+    };
+
+    const backBtn = document.getElementById('rkBackToRankingBtn');
+    if (backBtn) backBtn.onclick = () => {
+      // 返回前立即提交所有尚未失焦或刚修改的输入框，避免漏保存
+      container.querySelectorAll('.rk-lib-price-input').forEach(el => {
+        if (el.dataset.erpDirty === '1' || el === document.activeElement) {
+          commitLibInputEl(el, false);
+        }
+      });
+      persistRankingPricesLocal(ensureRankingPrices());
+      saveState();
+      if (typeof flushPendingDiff === 'function') {
+        try { flushPendingDiff(); } catch (_e) {}
+      }
+      window._rkSubView = 'ranking';
+      render();
+    };
+
+    const libSearch = document.getElementById('rkLibSearchInp');
+    const libOnlyEmpty = document.getElementById('rkLibOnlyEmptyChk');
+    const applyLibFilter = () => {
+      const q = (libSearch?.value || '').trim().toLowerCase();
+      const onlyEmpty = !!libOnlyEmpty?.checked;
+      container.querySelectorAll('#rkPriceLibTbody tr[data-rk-lib-search]').forEach(tr => {
+        const matchQ = !q || tr.dataset.rkLibSearch.includes(q);
+        const matchE = !onlyEmpty || tr.dataset.rkHasPrice !== '1';
+        tr.style.display = (matchQ && matchE) ? '' : 'none';
+      });
+    };
+    if (libSearch) libSearch.addEventListener('input', applyLibFilter);
+    if (libOnlyEmpty) libOnlyEmpty.addEventListener('change', applyLibFilter);
+
+    if (editable) {
+      container.querySelectorAll('.rk-lib-price-input').forEach(inp => {
+        inp.addEventListener('focus', () => inp.select());
+        inp.addEventListener('input', e => {
+          e.target.dataset.erpDirty = '1';
+          // 输入过程即时写入内存和 localStorage，防止未按回车就切换页面或刷新丢失
+          const pKey = normalizeStyleKey(e.target.dataset.rkPriceKey);
+          const raw = String(e.target.value ?? '').trim();
+          const prices = ensureRankingPrices();
+          if (raw === '') {
+            delete prices[pKey];
+            persistRankingPricesLocal(prices);
+          } else {
+            const parsed = Number(raw);
+            if (Number.isFinite(parsed) && parsed >= 0) {
+              prices[pKey] = parsed;
+              persistRankingPricesLocal(prices);
+            }
+          }
+        });
+        inp.addEventListener('change', e => commitLibInputEl(e.target, true));
+      });
+    }
+  }
+
+  window._renderOutputRanking = function (container) {
+    if (!window._rkDate) {
+      window._rkDate = (typeof reportDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(reportDate)) ? reportDate : getTodayStr();
+    }
+    const rankDate = window._rkDate;
+    const editable = canEditRankingPrice();
+    if (window._rkSubView === 'price_lib') {
+      renderPriceLibSubPage(container, rankDate, editable);
+      return;
+    }
+
+    const esc = erpEscapeHtml;
+    const data = collectDayData(rankDate);
+    const allStyles = collectAllOrderStyles();
+    const filledCount = allStyles.filter(s => s.rawPrice !== '' && Number(s.rawPrice) > 0).length;
+    const top = data.rankings[0];
+
+    container.innerHTML = erpSanitizeHtml(`
+      <div class="space-y-4">
+        <div class="bg-white p-3 rounded-xl border border-slate-900 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-slate-900">排名日期：</span>
+            <button id="rkPrevDayBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-900 hover:bg-slate-100 font-medium">${RK_ICONS.chevLeft}<span>前一天</span></button>
+            <input id="rkDatePicker" type="date" value="${esc(rankDate)}" class="px-2.5 py-1 rounded border border-slate-900 font-semibold" />
+            <button id="rkNextDayBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-900 hover:bg-slate-100 font-medium"><span>后一天</span>${RK_ICONS.chevRight}</button>
+            <button id="rkTodayBtn" type="button" class="px-2.5 py-1 rounded border border-sky-500 bg-sky-50 text-sky-800 hover:bg-sky-100 font-semibold">回到今天</button>
+            <button id="rkOpenPriceLibBtn" type="button" class="rk-3d-btn ml-1">
+              ${RK_ICONS.coins}
+              <span>全部款号排名单价设置 (MMK)</span>
+              <span id="rkOpenLibBtnBadge" class="rk-3d-badge">${filledCount}/${allStyles.length}</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="rkGoWorkshopBtn" type="button" class="px-2.5 py-1 rounded bg-cyan-50 border border-cyan-500 text-cyan-800 font-semibold hover:bg-cyan-100">去填【3_车间】产量</button>
+            <button id="rkGoAttBtn" type="button" class="px-2.5 py-1 rounded bg-indigo-50 border border-indigo-400 text-indigo-800 font-semibold hover:bg-indigo-100">去填【考勤人数】</button>
+            <button id="rkExportCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">${RK_ICONS.download}<span>导出排名 CSV</span></button>
+            ${editable ? `<button id="rkClearDayPricesBtn" type="button" class="px-2.5 py-1 rounded border border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold">清空当天单价</button>` : ''}
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs text-amber-950 flex flex-wrap items-center gap-2">
+          ${RK_ICONS.info}
+          <span class="font-bold">独立核算说明（缅币 MMK）：</span>
+          <span>点击上方 3D 按钮【<strong>全部款号排名单价设置 (MMK)</strong>】填写各款单价后，会自动同步云端并参与计算；本表<strong>与盈亏表完全不挂钩、不冲突</strong>。<strong>下班顺序按人均产值(MMK/人)从高到低排列</strong>（人均产值最高排第 1 名，最优先下班）。</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-xl border border-slate-900 p-3.5">
+            <div class="text-xs font-semibold text-slate-500 flex items-center gap-1.5">${RK_ICONS.crown}<span>当天第 1 名（优先下班）</span></div>
+            <div id="rkKpiTop" class="mt-1 text-lg font-extrabold text-amber-700">${top && top.perWorkerVal > 0 ? esc(`${top.group} · ${fmtMmkFull(top.perWorkerVal)}/人`) : (top && top.totalValue > 0 ? esc(`${top.group}（待填考勤）`) : (top ? esc(`${top.group}（待填单价）`) : '暂无数据'))}</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-900 p-3.5">
+            <div class="text-xs font-semibold text-slate-500 flex items-center gap-1.5">${RK_ICONS.layers}<span>有产量组数 / 款数</span></div>
+            <div id="rkKpiMeta" class="mt-1 text-lg font-extrabold text-slate-900">${data.rankings.length} 组 · ${data.rows.length} 款</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-900 p-3.5">
+            <div class="text-xs font-semibold text-slate-500 flex items-center gap-1.5">${RK_ICONS.packageIcon}<span>车间当天总产量</span></div>
+            <div id="rkKpiQty" class="mt-1 text-lg font-extrabold text-cyan-800">${esc(fmtNum(data.totalQtyAll))} 件</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-900 p-3.5">
+            <div class="text-xs font-semibold text-slate-500 flex items-center gap-1.5">${RK_ICONS.banknote}<span>全厂当天总产值（MMK）</span></div>
+            <div id="rkKpiVal" class="mt-1 text-lg font-extrabold text-emerald-700">${esc(fmtMmkFull(data.totalValAll))}</div>
+          </div>
+        </div>
+
+        <!-- 表 1：各组当天产值排名总表 -->
+        <div class="bg-white rounded-xl border border-slate-900 overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-900 text-white text-sm font-bold flex items-center justify-between">
+            <span>一、各组当天产值排名总表（${esc(rankDate)} · 按人均产值排名 · 优先下班 · MMK）</span>
+            <span class="text-xs font-normal text-slate-300">按人均产值(MMK/人)自动重排</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="rkGroupTable" class="w-full text-sm border-collapse rk-custom-table">
+              <thead>
+                <tr class="bg-slate-100 text-slate-800 border-b border-slate-900">
+                  <th class="py-2 px-3 border-r border-slate-300 text-center w-28">排名</th>
+                  <th class="py-2 px-3 border-r border-slate-300 text-center w-24">组别</th>
+                  <th class="py-2 px-3 border-r border-slate-300 text-center w-24">有产量款数</th>
+                  <th class="py-2 px-3 border-r border-slate-300 text-right w-28">当天总产量(件)</th>
+                  <th class="py-2 px-3 border-r border-slate-300 text-right w-28">当天出勤人数</th>
+                  <th class="py-2 px-3 border-r border-slate-300 text-right w-40">当天总产值(MMK)</th>
+                  <th class="py-2 px-3 border-r border-slate-300 text-right w-36">人均产值(MMK/人)</th>
+                  <th class="py-2 px-3 text-center w-36">下班顺序</th>
+                </tr>
+              </thead>
+              <tbody id="rkGroupTbody">${buildRankTableRowsHtml(data.rankings)}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 表 2：当天有填产量款号明细表（自动带出单价库 MMK 单价，也支持直接手改） -->
+        <div class="bg-white rounded-xl border border-slate-900 overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-200 border-b border-slate-900 text-slate-900 text-sm font-bold flex flex-wrap items-center justify-between gap-2">
+            <span>二、当天有产量款号明细（仅显示【3_车间】当天已填产量款 · 自动读取单价库 MMK）</span>
+            <span class="text-xs font-normal text-slate-600">${editable ? '绿色单元格已自动带出单价库 MMK，也可直接手改并按 Enter 跳下一行' : '当前账号为只读模式，仅可查看排名'}</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="rkDetailTable" class="w-full text-sm border-collapse rk-custom-table wps-table">
+              <thead>
+                <tr class="bg-slate-800 text-white">
+                  <th class="py-2 px-3 text-center w-24">组别</th>
+                  <th class="py-2 px-3 text-center w-28">客户</th>
+                  <th class="py-2 px-3 text-center w-36">款号</th>
+                  <th class="py-2 px-3 text-right w-28">当天产量(件)</th>
+                  <th class="py-2 px-3 text-right w-40">排名单价(MMK)</th>
+                  <th class="py-2 px-3 text-right w-36">单款产值(MMK)</th>
+                  <th class="py-2 px-3 text-right w-28">组当天出勤人数</th>
+                  <th class="py-2 px-3 text-right w-36">人均产值(MMK/人)</th>
+                </tr>
+              </thead>
+              <tbody id="rkDetailTbody">
+                ${data.rows.length === 0 ? `
+                  <tr><td colspan="8" class="py-8 text-center text-slate-500 text-sm">当天没有填写产量的排单，未列入此表。</td></tr>
+                ` : data.rows.map(r => `
+                  <tr data-rk-oid="${esc(r.oid)}" data-rk-key="${esc(r.priceKey)}" data-rk-group="${esc(r.group)}" class="border-b border-slate-300 hover:bg-slate-50">
+                    <td class="text-center font-bold text-slate-900">${esc(r.group)}</td>
+                    <td class="text-center text-slate-700">${esc(r.customer)}</td>
+                    <td class="text-center font-bold text-slate-900">${esc(r.style)}</td>
+                    <td class="text-right font-semibold text-cyan-800">${esc(fmtNum(r.qty))}</td>
+                    <td class="p-0 ${editable ? 'cell-edit-daily' : 'cell-ro'}">
+                      <input type="number" min="0" step="1" inputmode="decimal"
+                        ${editable ? '' : 'readonly tabindex="-1"'}
+                        data-rk-price-key="${esc(r.priceKey)}"
+                        data-rk-oid="${esc(r.oid)}"
+                        value="${r.rawPrice === '' ? '' : esc(r.rawPrice)}"
+                        placeholder="手写 MMK"
+                        class="rk-price-input cell-input text-right font-bold text-emerald-800" />
+                    </td>
+                    <td data-rk-val-cell="${esc(r.oid)}" class="text-right font-bold ${r.value > 0 ? 'text-emerald-700' : 'text-slate-400'}">${esc(fmtMmkFull(r.value))}</td>
+                    <td class="text-right ${r.workers > 0 ? 'text-indigo-800 font-semibold' : 'text-rose-600'}">${r.workers > 0 ? esc(fmtNum(r.workers)) + ' 人' : '未填考勤'}</td>
+                    <td data-rk-per-cell="${esc(r.oid)}" class="text-right font-bold ${r.perWorkerVal > 0 ? 'text-cyan-800' : 'text-slate-400'}">${r.workers > 0 ? esc(fmtMmkFull(r.perWorkerVal)) : '—'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `);
+
+    const prevBtn = document.getElementById('rkPrevDayBtn');
+    const nextBtn = document.getElementById('rkNextDayBtn');
+    const todayBtn = document.getElementById('rkTodayBtn');
+    const picker = document.getElementById('rkDatePicker');
+    const openLibBtn = document.getElementById('rkOpenPriceLibBtn');
+    if (prevBtn) prevBtn.onclick = () => { window._rkDate = shiftDateStr(rankDate, -1); render(); };
+    if (nextBtn) nextBtn.onclick = () => { window._rkDate = shiftDateStr(rankDate, 1); render(); };
+    if (todayBtn) todayBtn.onclick = () => { window._rkDate = getTodayStr(); render(); };
+    if (picker) picker.onchange = e => { if (e.target.value) { window._rkDate = e.target.value; render(); } };
+    if (openLibBtn) openLibBtn.onclick = () => { window._rkSubView = 'price_lib'; render(); };
+
+    const goWs = document.getElementById('rkGoWorkshopBtn');
+    if (goWs) goWs.onclick = () => { activeTab = '3_车间'; updateNavStyles(); render(); };
+    const goAtt = document.getElementById('rkGoAttBtn');
+    if (goAtt) goAtt.onclick = () => { activeTab = ATTENDANCE_TAB_ID; updateNavStyles(); render(); };
+
+    const expBtn = document.getElementById('rkExportCsvBtn');
+    if (expBtn) expBtn.onclick = () => {
+      const latest = collectDayData(rankDate);
+      const csvLines = [];
+      const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      csvLines.push(`产值排名总表(MMK),${rankDate}`);
+      csvLines.push(['排名', '组别', '有产量款数', '当天总产量(件)', '当天出勤人数', '当天总产值(MMK)', '人均产值(MMK/人)', '下班顺序'].map(q).join(','));
+      latest.rankings.forEach(g => {
+        const orderTxt = g.totalValue <= 0 ? '待填单价' : (g.workers <= 0 ? '待填考勤人数' : (g.rank === 1 ? '最优先下班' : `第${g.rank}批下班`));
+        csvLines.push([`第${g.rank}名`, g.group, g.styleCount, g.totalQty, g.workers, g.totalValue, g.workers > 0 ? g.perWorkerVal.toFixed(2) : '', orderTxt].map(q).join(','));
+      });
+      csvLines.push('');
+      csvLines.push(`当天有产量款号明细（车间单价独立 MMK）`);
+      csvLines.push(['组别', '客户', '款号', '当天产量(件)', '排名单价(MMK)', '单款产值(MMK)', '组当天出勤人数', '人均产值(MMK/人)'].map(q).join(','));
+      latest.rows.forEach(r => {
+        csvLines.push([r.group, r.customer, r.style, r.qty, r.rawPrice === '' ? '' : r.rawPrice, r.value, r.workers, r.workers > 0 ? r.perWorkerVal.toFixed(2) : ''].map(q).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `车间产值排名_MMK_${rankDate}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`已导出 ${rankDate} 产值排名 CSV (MMK)`);
+    };
+
+    const clrBtn = document.getElementById('rkClearDayPricesBtn');
+    if (clrBtn) clrBtn.onclick = async () => {
+      if (!editable) return;
+      const latest = collectDayData(rankDate);
+      if (!latest.rows.length) { showToast('当前页面没有可清空的当天款号'); return; }
+      const ok = typeof erpSysConfirm === 'function'
+        ? await erpSysConfirm(`确定清空当天已出产量 ${latest.rows.length} 条款号的排名单价(MMK)吗？（仅影响本排名表，不影响盈亏表）`, { title: '清空当天单价', okText: '确认清空' })
+        : confirm('确定清空当天排名单价吗？');
+      if (!ok) return;
+      const prices = ensureRankingPrices();
+      latest.rows.forEach(r => { delete prices[r.priceKey]; });
+      persistRankingPricesLocal(prices);
+      saveState();
+      render();
+      showToast('已清空当天排名单价(MMK)');
+    };
+
+    if (editable) {
+      container.querySelectorAll('.rk-price-input').forEach(inp => {
+        inp.addEventListener('focus', () => inp.select());
+        inp.addEventListener('input', e => {
+          e.target.dataset.erpDirty = '1';
+          const pKey = normalizeStyleKey(e.target.dataset.rkPriceKey);
+          const raw = String(e.target.value ?? '').trim();
+          const prices = ensureRankingPrices();
+          if (raw === '') {
+            delete prices[pKey];
+            persistRankingPricesLocal(prices);
+          } else {
+            const parsed = Number(raw);
+            if (Number.isFinite(parsed) && parsed >= 0) {
+              prices[pKey] = parsed;
+              persistRankingPricesLocal(prices);
+            }
+          }
+        });
+        inp.addEventListener('change', e => {
+          const pKey = normalizeStyleKey(e.target.dataset.rkPriceKey);
+          const raw = String(e.target.value ?? '').trim();
+          const prices = ensureRankingPrices();
+          delete e.target.dataset.erpDirty;
+          if (raw === '') {
+            delete prices[pKey];
+          } else {
+            const parsed = Number(raw);
+            if (!Number.isFinite(parsed) || parsed < 0) {
+              const prev = readSavedRankingPrice(pKey, null);
+              e.target.value = prev === '' ? '' : String(prev);
+              showToast('排名单价请输入大于或等于 0 的缅币数值');
+              return;
+            }
+            prices[pKey] = parsed;
+          }
+          persistRankingPricesLocal(prices);
+          saveState();
+          const priceNow = Object.prototype.hasOwnProperty.call(prices, pKey) ? Number(prices[pKey]) : 0;
+          const priceDisplay = Object.prototype.hasOwnProperty.call(prices, pKey) ? String(prices[pKey]) : '';
+          container.querySelectorAll('.rk-price-input').forEach(other => {
+            if (normalizeStyleKey(other.dataset.rkPriceKey) === pKey) {
+              if (other !== e.target) other.value = priceDisplay;
+              const oid = other.dataset.rkOid;
+              const sewEntry = state.prod && state.prod['3_车间'] ? state.prod['3_车间'][oid] : null;
+              const qty = Number(sewEntry?.daily?.[rankDate] || 0);
+              const val = qty * priceNow;
+              const valCell = container.querySelector(`[data-rk-val-cell="${typeof erpCssEscape === 'function' ? erpCssEscape(oid) : oid}"]`);
+              if (valCell) {
+                valCell.textContent = fmtMmkFull(val);
+                valCell.classList.toggle('text-emerald-700', val > 0);
+                valCell.classList.toggle('text-slate-400', !(val > 0));
+              }
+              const rowEl = other.closest('tr');
+              const grpName = rowEl ? (rowEl.dataset.rkGroup || '') : '';
+              const attMap = (state.pnl && state.pnl.attendance && typeof state.pnl.attendance === 'object') ? state.pnl.attendance : {};
+              const workersNow = Number((attMap[grpName] && attMap[grpName][rankDate]) || 0);
+              const perVal = workersNow > 0 ? val / workersNow : 0;
+              const perCell = container.querySelector(`[data-rk-per-cell="${typeof erpCssEscape === 'function' ? erpCssEscape(oid) : oid}"]`);
+              if (perCell) {
+                perCell.textContent = workersNow > 0 ? fmtMmkFull(perVal) : '—';
+                perCell.classList.toggle('text-cyan-800', perVal > 0);
+                perCell.classList.toggle('text-slate-400', !(perVal > 0));
+              }
+            }
+          });
+          updateRankingSummaryDom(rankDate);
+          showToast(`已更新【${pKey}】排名单价(MMK)并重算排名（独立于盈亏表）`);
+        });
+      });
+    }
+  };
 })();
 </script>
 
